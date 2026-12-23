@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIDI Piano Overlay</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1a1f;--panel:#16262d;--line:#2b4049;--ink:#f3ead9;--mute:#9db0b5;--acc:#f6a45c}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template:1fr auto/1fr 310px;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+#area{position:relative;min-width:0;min-height:0;overflow:hidden}
+#frame{position:absolute}
+#frame.checker{background:repeating-conic-gradient(#24343a 0 25%,#1a282e 0 50%) 0/24px 24px}
+#frame canvas{position:absolute;inset:0;width:100%;height:100%}
+#guide{pointer-events:none}
+.handle{position:absolute;width:26px;height:26px;margin:-13px;padding:0;border-radius:50%;border:2px solid #fff;background:#f6a45c99;cursor:grab;touch-action:none}
+aside{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow:auto}
+section{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+section:last-child{border:0}
+h2{font-size:15px;margin:0 0 8px}
+p{margin:6px 0;color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+button,select,input[type=number]{font:inherit;color:var(--ink);background:#20353e;border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+button{cursor:pointer}button:hover{background:#2a444f}
+button:disabled,select:disabled,input:disabled{opacity:.45;cursor:default}
+.main{background:var(--acc);border-color:var(--acc);color:#24150a;font-weight:600}.main:hover{background:#ffb676}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wide{width:100%;margin-top:6px}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+.row{display:flex;align-items:center;gap:8px;margin:8px 0}.row label{margin:0}.row input{margin-left:auto}
+.info{width:22px;height:22px;padding:0;border-radius:50%;font:italic 600 13px/1 Georgia,serif;color:var(--mute)}.info[aria-expanded=true]{color:var(--acc);border-color:var(--acc)}
+#pInfo{padding:8px 10px;border-radius:6px;background:var(--bg)}
+input[type=range]{accent-color:var(--acc);width:140px}input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px}
+input[type=number]{width:96px}
+#bar{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);min-width:0}
+#track{flex:1;min-width:60px;position:relative}#seek{width:100%;margin:0;display:block}
+#kept{position:absolute;bottom:-6px;height:4px;border-radius:2px;background:var(--acc);pointer-events:none}#time{font-variant-numeric:tabular-nums;white-space:nowrap}
+#play{min-width:76px}#repeat[aria-pressed=true]{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+#hevc{border:1px solid var(--acc);border-radius:6px;padding:8px 10px;margin:8px 0}#hevc p:first-child{margin-top:0;color:var(--ink)}
+#cmd{display:block;padding:8px;border-radius:6px;background:var(--bg);font:12px/1.5 Consolas,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
+#msg{color:var(--acc);min-height:1.4em}
+</style></head><body>
+<div id="area"><div id="frame"><canvas id="cv"></canvas><canvas id="guide"></canvas>
+<button class="handle" id="hA" aria-label="Left edge of keyboard, arrow keys move it"></button>
+<button class="handle" id="hB" aria-label="Right edge of keyboard, arrow keys move it"></button></div></div>
+<div id="bar"><button id="play" class="main">Play</button><button id="repeat" aria-pressed="false" title="Repeat until you pause. Shortcut: L.">Loop</button><div id="track"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position"><div id="kept" hidden></div></div><span id="time"></span></div>
+<aside>
+<section><h2>1. Files</h2>
+<button class="wide" id="bVideo">Open video of you playing</button><p id="nVideo">No video yet. A video is optional.</p>
+<div id="hevc" role="status" hidden><p>This is an HEVC (H.265) video, and your browser cannot play it. Convert it to H.264, then open the new file.</p>
+<p>With ffmpeg, run this in the folder that holds the video:</p><code id="cmd"></code><button class="wide" id="bCopy">Copy command</button>
+<p>Prefer an app? HandBrake is free: open the video and choose an H.264 preset.</p>
+<p>For future iPhone videos: Settings &gt; Camera &gt; Formats &gt; Most Compatible.</p></div>
+<button class="wide" id="bMidi">Open MIDI file</button><p id="nMidi">No MIDI file yet. You can also drop files here.</p>
+<input type="file" id="fVideo" accept="video/*" hidden><input type="file" id="fMidi" accept=".mid,.midi" hidden></section>
+<section><h2>Video format</h2>
+<label>Trim black bars<input type="checkbox" id="trim" checked></label>
+<label>Export size<select id="res"><option value="1080">Full HD</option><option value="2160">Up to 4K</option></select></label><p id="fmt"></p></section>
+<section><h2>2. Line up with the keys</h2>
+<p>Drag the two round handles to the left and right ends of the keyboard, along the back edge of the keys, where the notes should land.</p>
+<label>Lowest key in view<select id="lo"></select></label><label>Highest key in view<select id="hi"></select></label>
+<div class="row"><label for="piano">Draw virtual piano</label><button class="info" id="bInfo" aria-label="About the virtual piano" aria-expanded="false" aria-controls="pInfo">i</button><input type="checkbox" id="piano" checked></div>
+<p id="pInfo" hidden>Draws a keyboard for the notes to land on. Use it when no real keyboard is visible: without a video, or on a dark, green or transparent background. Turn it off when your real keys are in view, because it covers them. “Light up pressed keys” then makes the real keys glow. Opening a video turns it off for you.</p>
+<label>Light up pressed keys<input type="checkbox" id="light" checked></label>
+<label>Key length in video<input type="range" id="klen" min="1" max="9" step="0.1" value="5"></label>
+<label>Show alignment guides<input type="checkbox" id="guides" checked></label></section>
+<section><h2>3. Sync with the video</h2>
+<p>Pause the video exactly when you strike the first note, then press the first button. Do the same for the last note to correct the tempo.</p>
+<button class="wide" id="sFirst">First note is here</button><button class="wide" id="sLast">Last note is here</button>
+<label>MIDI starts at (s)<input type="number" id="off" step="0.01" value="0"></label>
+<label>Tempo (BPM)<input type="number" id="speed" step="0.1" min="5" max="999" value="120"></label></section>
+<section><h2>Trim start and end</h2>
+<p>Move to a position and mark it. Only the part in between is played and exported. Your original file is not changed.</p>
+<button class="wide" id="tStart">Start here</button><button class="wide" id="tEnd">End here</button><button class="wide" id="tReset">Use full length</button><p id="tInfo"></p></section>
+<section><h2>4. Look</h2>
+<label>Background<select id="bg"><option value="video">Video</option><option value="dark">Dark</option><option value="green">Green screen</option><option value="clear">Transparent</option></select></label>
+<label>Note color<input type="color" id="c1" value="#f6a45c"></label>
+<label>Color below middle C<input type="color" id="c2" value="#6fd0c4"></label>
+<label>Vertical octave lines<input type="checkbox" id="lines" checked></label>
+<label>Bend target color<input type="color" id="c3" value="#e0409a"></label>
+<label>Pitch bend range (semitones)<input type="number" id="bend" min="0" max="24" step="1" value="2"></label>
+<label>Seconds visible<input type="range" id="win" min="1" max="6" step="0.1" value="2.6"></label>
+<label>Darken video<input type="range" id="dim" min="0" max="0.9" step="0.05" value="0.35"></label></section>
+<section><h2>5. Export</h2><button class="wide main" id="exp">Export video</button>
+<p>Exports in real time. Keep this tab visible until it finishes.</p></section>
+<p id="msg" role="status"></p></aside>
+<video id="vid" playsinline hidden></video>
+<script>
+const $=i=>document.getElementById(i),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const cv=$('cv'),g=cv.getContext('2d'),gc=$('guide'),gg=gc.getContext('2d'),vid=$('vid');
+const isB=m=>[1,3,6,8,10].includes(m%12),NN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const say=t=>$('msg').textContent=t;
+let bars={x:0,y:0,w:1,h:1},synced=false,oldSpeed=1,name='piano',hasVideo=false,videoName='',pos=0,playing=false,exporting=null;
+// Stand-in until a MIDI file is opened, so a video can be previewed and aligned first
+let song={notes:[],bpm:120,end:0,first:0,last:0,maxV:1,lo:48,hi:84};
+const noMidi=()=>!song.notes.length&&(say('Open a MIDI file first.'),true);
+let A={x:.06,y:.66},B={x:.94,y:.66};
+
+/* ---------- MIDI ---------- */
+function parseMidi(buf){
+  const d=new Uint8Array(buf),dv=new DataView(buf);
+  let p=0;const tag=()=>String.fromCharCode(...d.subarray(p,p+4));
+  while(p<Math.min(d.length,64)&&tag()!=='MThd')p++;
+  if(tag()!=='MThd')throw Error('That is not a MIDI file.');
+  const div=dv.getUint16(p+12);p+=8+dv.getUint32(p+4);
+  const raw=[],tempos=[],ped=[],bnd=[];
+  while(p+8<=d.length){
+    const isT=tag()==='MTrk',end=Math.min(d.length,p+8+dv.getUint32(p+4));p+=8;
+    if(!isT){p=end;continue}
+    let t=0,rs=0;const on={};
+    const vl=()=>{let v=0,b;do{b=d[p++];v=v*128+(b&127)}while(b>127&&p<end);return v};
+    while(p<end){
+      t+=vl();let s=d[p];if(s>=128)p++;else s=rs;
+      if(s===255){const ty=d[p++],l=vl();if(ty===0x51)tempos.push([t,(d[p]<<16|d[p+1]<<8|d[p+2])/1e6]);p+=l;continue}
+      if(s===0xf0||s===0xf7){const l=vl();p+=l;continue}
+      if(s<128)throw Error('This MIDI file is damaged.');
+      rs=s;const k=s>>4,ch=s&15,a=d[p++],b=(k===12||k===13)?0:d[p++],id=ch+':'+a;
+      if(k===9&&b){if(ch!==9)(on[id]??=[]).push({s:t,m:a,v:b,ch})}
+      else if(k===8||k===9){const n=on[id]?.shift();if(n){n.e=t;raw.push(n)}}
+      else if(k===11&&a===64)ped.push([t,ch,b>=64]);
+      else if(k===14)bnd.push([t,ch,((b<<7|a)-8192)/8192]);
+    }
+    for(const q of Object.values(on))for(const n of q){n.e=t;raw.push(n)}
+    p=end;
+  }
+  if(!raw.length)throw Error('This MIDI file has no piano notes.');
+  tempos.sort((a,b)=>a[0]-b[0]);
+  const seg=[{t:0,s:0,q:.5}];
+  if(!(div&0x8000))for(const[t,q]of tempos){const l=seg.at(-1);seg.push({t,s:l.s+(t-l.t)/div*l.q,q})}
+  const sec=t=>{if(div&0x8000)return t/((256-(div>>8))*(div&255));let i=seg.length-1;while(i&&seg[i].t>t)i--;return seg[i].s+(t-seg[i].t)/div*seg[i].q};
+  const notes=raw.map(n=>({m:n.m,v:n.v,ch:n.ch,s:sec(n.s),e:sec(n.e)})).sort((a,b)=>a.s-b.s||a.m-b.m);
+  const pd=ped.sort((a,b)=>a[0]-b[0]).map(([t,ch,o])=>({t:sec(t),ch,o})),next={};
+  for(let i=notes.length-1;i>=0;i--){ // sustain pedal: how long the string rings
+    const n=notes[i],id=n.ch+':'+n.m;let r=n.e,down=false;
+    for(const q of pd){if(q.ch!==n.ch)continue;if(q.t<=n.e)down=q.o;else{if(down&&!q.o){r=q.t;down=false}break}}
+    if(down)r=n.e+8;
+    if(!down||r<=n.e){let dn=false;for(const q of pd){if(q.ch!==n.ch)continue;if(q.t<=n.e)dn=q.o;else if(dn&&!q.o){r=q.t;break}}}
+    n.r=next[id]!==undefined?Math.min(r,Math.max(n.e,next[id])):r;next[id]=n.s;
+  }
+  const bc={};for(const[t,ch,v]of bnd.sort((a,b)=>a[0]-b[0]))(bc[ch]??=[]).push({t:sec(t),v});
+  for(const n of notes){ // stick position while the note sounds, as [time, -1..1]
+    let v=0;n.b=[];for(const q of bc[n.ch]||[]){if(q.t<=n.s)v=q.v;else if(q.t<n.r)n.b.push([q.t,q.v]);else break}
+    n.b.unshift([n.s,v]);n.pk=[];for(let i=0;i<n.b.length;){ // furthest point of each bend, so its destination key is known from the start
+      const sg=Math.sign(n.b[i][1]);let j=i,m=0;while(j<n.b.length&&Math.sign(n.b[j][1])===sg&&(j===i||n.b[j][0]<n.e))m=Math.max(m,Math.abs(n.b[j++][1]));while(i<j)n.pk[i++]=m}
+    n.bent=n.b.some(q=>q[0]<n.e&&Math.abs(q[1])>.004)}
+  return{notes,bends:bnd.length,bpm:tempos.length?60/tempos[0][1]:120,hasTempo:!!tempos.length,end:Math.max(...notes.map(n=>n.e)),span:Math.max(...notes.map(n=>n.e-n.s))+1,maxV:Math.max(...notes.map(n=>n.v)),
+    first:notes[0].s,last:notes.at(-1).s,lo:Math.min(...notes.map(n=>n.m)),hi:Math.max(...notes.map(n=>n.m))};
+}
+
+/* ---------- Timeline: T is video time, midi time = (T-offset)*speed ---------- */
+const off=()=>+$('off').value||0,speed=()=>clamp((+$('speed').value||song.bpm)/song.bpm,.1,4);
+const midiT=T=>(T-off())*speed();
+const total=()=>hasVideo?vid.duration:Math.max(1,off()+song.end/speed()+2);
+const cut={a:0,b:null}; // trim marks in video time; marks that no longer fit the material are ignored
+const from=()=>cut.a<total()-.1?cut.a:0,to=()=>cut.b!==null&&cut.b>from()+.1&&cut.b<total()?cut.b:total();
+let ac,out,rec,dest,vsrc,verb,t0=0,p0=0,nextI=0,timer,voices=new Set();
+function audio(){
+  if(ac)return;ac=new AudioContext();out=ac.createGain();rec=ac.createMediaStreamDestination();
+  const c=ac.createDynamicsCompressor();c.connect(ac.destination);c.connect(rec);out.connect(c);
+  dest=ac.createGain();dest.connect(ac.destination);dest.connect(rec);
+  vsrc=ac.createMediaElementSource(vid);vsrc.connect(dest);
+  const ir=ac.createBuffer(2,ac.sampleRate*1.6,ac.sampleRate);
+  for(let k=0;k<2;k++){const x=ir.getChannelData(k);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.exp(-i/ac.sampleRate*4)}
+  verb=ac.createConvolver();verb.buffer=ir;const w=ac.createGain();w.gain.value=.12;verb.connect(w);w.connect(out);
+}
+const tones={};
+function tone(m){
+  if(tones[m])return tones[m];
+  const sr=44100,f0=440*2**((m-69)/12),tau=clamp(5*2**(-(m-45)/18),.35,6),len=Math.ceil(Math.min(tau*3,7)*sr);
+  const x=new Float32Array(len),I=.0005*2**((m-69)/10),slope=1.15+.9*clamp((m-40)/50,0,1);
+  for(let k=1;k<=24;k++){
+    const f=f0*k*Math.sqrt(1+I*k*k);if(f>14000)break;
+    const amp=k**-slope*Math.exp(-f/6000);
+    for(const[a0,tk,df]of[[.7,tau*.25,1],[.3,tau,1.0004]]){
+      const T=tk/(1+.2*(k-1)),d=Math.exp(-1/(T*sr)),w=2*Math.PI*f*df/sr,c=Math.cos(w)*d,s=Math.sin(w)*d;
+      const n=Math.min(len,T*sr*9);let u=amp*a0,v=0;
+      for(let i=0;i<n;i++){x[i]+=v;const q=u*c-v*s;v=u*s+v*c;u=q}
+    }
+  }
+  let pk=0;for(const q of x)pk=Math.max(pk,Math.abs(q));
+  for(let i=0;i<len;i++)x[i]*=.5/pk*Math.min(1,i/60)*Math.min(1,(len-i)/4000);
+  const b=new AudioBuffer({length:len,sampleRate:sr,numberOfChannels:1});b.copyToChannel(x,0);return tones[m]=b;
+}
+function voice(n,when,skip){
+  const b=tone(n.m);if(skip>=b.duration)return;
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain(),q=n.v/song.maxV;
+  s.buffer=b;f.type='lowpass';f.frequency.value=900+7000*q*q;v.gain.setValueAtTime(0,when);v.gain.linearRampToValueAtTime(.55*q**1.4,when+(skip?.03:.002));
+  const R=+$('bend').value*100,at=n.s+skip*speed();let c0=0;
+  for(const[t,b]of n.b)if(t<=at)c0=b;else s.detune.setValueAtTime(b*R,when+(t-at)/speed());
+  s.detune.setValueAtTime(c0*R,when);
+  s.connect(f);f.connect(v);v.connect(out);v.connect(verb);
+  const stop=when+Math.max(.03,(n.r-n.s)/speed()-skip);v.gain.setTargetAtTime(0,stop,.07);
+  s.start(when,skip);s.stop(stop+.6);const o={s,v};voices.add(o);s.onended=()=>voices.delete(o);
+}
+function schedule(){
+  const lim=midiT(p0+ac.currentTime-t0+.2);
+  while(nextI<song.notes.length&&song.notes[nextI].s<lim){const n=song.notes[nextI++];voice(n,Math.max(ac.currentTime,t0+n.s/speed()+off()-p0),0)}
+}
+function now(){return !playing?pos:hasVideo?vid.currentTime:Math.max(p0,p0+ac.currentTime-t0-(exporting?0:ac.outputLatency||0))}
+let token=0,repeat=false;
+async function play(){
+  if(!hasVideo&&noMidi())return;
+  const my=++token;audio();await ac.resume();if(my!==token)return;
+  if(pos<from()-.01||pos>=to()-.05){await seek(from());if(my!==token)return}
+  if(hasVideo){try{await vid.play()}catch{return say('The video could not start.')}if(my!==token)return vid.pause()}
+  else{
+    p0=pos;t0=ac.currentTime+.08;const m=midiT(pos);nextI=song.notes.findIndex(n=>n.s>=m);if(nextI<0)nextI=song.notes.length;
+    for(let i=0;i<nextI;i++){const n=song.notes[i];if(n.r>m+.03)voice(n,t0,(m-n.s)/speed())}
+    schedule();timer=setInterval(schedule,40);
+  }
+  playing=true;$('play').textContent='Pause';requestAnimationFrame(loop);
+}
+function pause(){
+  token++;if(!playing)return;pos=now();playing=false;clearInterval(timer);vid.pause();if(hasVideo)pos=vid.currentTime;
+  for(const o of voices){o.v.gain.cancelScheduledValues(0);o.v.gain.setTargetAtTime(0,ac.currentTime,.03);try{o.s.stop(ac.currentTime+.2)}catch{}}
+  voices.clear();$('play').textContent='Play';paint();
+}
+function seek(T){
+  pos=clamp(T,0,total());
+  if(!hasVideo){paint();return Promise.resolve()}
+  return new Promise(r=>{let d=0;const f=()=>{if(d++)return;clearTimeout(k);vid.removeEventListener('seeked',f);paint();r()},k=setTimeout(f,3000);vid.addEventListener('seeked',f);vid.currentTime=pos});
+}
+async function jump(T){const w=playing;pause();await seek(T);if(w)play()}
+function loop(){
+  if(!playing)return;pos=now();
+  if(pos>=to()-.02||(hasVideo&&vid.ended)){pause();if(exporting)finish(true);else if(repeat)play();return}
+  paint();requestAnimationFrame(loop);
+}
+
+/* ---------- Drawing ---------- */
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+const mix=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t))})`;
+function keysFor(W){
+  const lo=+$('lo').value,hi=+$('hi').value,k={};let n=0;for(let m=lo;m<=hi;m++)if(!isB(m))n++;
+  const w=W/n,bw=w*.58,sh={1:-.12,3:.12,6:-.16,8:0,10:.16};let i=0;
+  for(let m=lo;m<=hi;m++)if(isB(m))k[m]={x:i*w-bw/2+sh[m%12]*bw,w:bw,b:1};else k[m]={x:i++*w,w,b:0};
+  return{k,w,lo,hi};
+}
+function geo(w,h){const ax=A.x*w,ay=A.y*h,bx=B.x*w,by=B.y*h;return{ax,ay,L:Math.hypot(bx-ax,by-ay),r:Math.atan2(by-ay,bx-ax)}}
+function render(){
+  const w=cv.width,h=cv.height,bg=$('bg').value,T=midiT(pos),win=+$('win').value;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);
+  if(bg==='green'){g.fillStyle='#00ff00';g.fillRect(0,0,w,h)}
+  else if(bg==='dark'||(bg==='video'&&!hasVideo)){const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#0a1519');q.addColorStop(1,'#19313a');g.fillStyle=q;g.fillRect(0,0,w,h)}
+  else if(bg==='video'){const c=crop();g.drawImage(vid,c.x*vid.videoWidth,c.y*vid.videoHeight,c.w*vid.videoWidth,c.h*vid.videoHeight,0,0,w,h)}
+  const G=geo(w,h),{k,w:ww,lo,hi}=keysFor(G.L),S=h/720,far=w+h;
+  g.translate(G.ax,G.ay);g.rotate(G.r);
+  if(bg==='video'&&hasVideo){g.fillStyle=`rgba(6,14,18,${$('dim').value})`;g.fillRect(-far,-far,2*far,far)}
+  const pps=Math.max(G.ay,h*.3)/win,cols=[hex($('c1').value),hex($('c2').value)],act={},lit={},goal={},c3=hex($('c3').value),soft=bg!=='green';
+  g.save();g.beginPath();g.rect(-far,-far,2*far,far);g.clip();
+  if($('lines').checked&&bg!=='green'&&bg!=='clear'){g.fillStyle='rgba(255,255,255,.1)';for(let m=lo;m<=hi;m++)if(m%12===0)g.fillRect(k[m].x,-far,S,far)}
+  for(const n of song.notes){
+    if(n.s>T+win*2)break;const q=k[n.m];if(!q||T>n.e+.7)continue;
+    const c=cols[n.m<60?1:0],on=T>=n.s&&T<n.e,top=-(n.e-T)*pps,bot=-(n.s-T)*pps;
+    if(on)act[n.m]=c;
+    if(on&&n.bent){
+      let i=n.b.length-1;while(i&&n.b[i][0]>T)i--;
+      const R=+$('bend').value,x=n.b[i][1]*R,to=Math.max(1,Math.round(n.pk[i]*R)),id=n.m+Math.sign(x)*to;
+      if(Math.abs(x)>.03&&k[id])goal[id]=Math.max(goal[id]||0,Math.min(1,Math.abs(x)/to));
+    }
+    if(T>=n.s&&T<n.e+.12)lit[n.m]={c,a:Math.max(lit[n.m]?.a||0,on?1:1-(T-n.e)/.12)};
+    if(T<n.e){
+      const x=q.x+q.w*.08,W=q.w*.84,H=Math.max(5*S,bot-top-S);
+      g.fillStyle=on?mix(c,[255,255,255],.4):mix(c,[0,0,0],(q.b?.28:0)+.22*(1-n.v/song.maxV));
+      if(on&&soft){g.shadowColor=mix(c,c,0);g.shadowBlur=18*S}
+      g.beginPath();
+      if(n.bent){ // ribbon that leans sideways with the pitch stick
+        const u=+$('bend').value*ww*7/12,L=[],P=n.b.filter(q=>q[0]<n.e);let pv=P[0][1];
+        for(const[t,b]of P){const y=-(t-T)*pps;if(L.length&&L.at(-1)[1]-y>3*S)L.push([x+pv*u,y+3*S]);L.push([x+b*u,y]);pv=b}
+        L.push([x+pv*u,Math.min(-(n.e-T)*pps+S,bot-5*S)]);
+        L.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));for(let i=L.length-1;i>=0;i--)g.lineTo(L[i][0]+W,L[i][1]);g.closePath()}
+      else g.roundRect(x,bot-H,W,H,Math.min(W/3,H/2,6*S));
+      g.fill();g.shadowBlur=0;
+    }
+    const dt=T-n.s;
+    if(dt>=0&&dt<.6&&soft){ // sparks depend only on time, so seeking and export match
+      g.fillStyle=mix(c,[255,255,255],.5);
+      for(let i=0;i<7;i++){const R=j=>{const z=Math.sin(n.s*91+n.m*12.9+i*78.2+j*37.7)*43758.5;return z-Math.floor(z)};
+        g.globalAlpha=1-dt/.6;g.beginPath();g.arc(q.x+q.w/2+(R(1)-.5)*170*S*dt,-(90+170*R(2))*S*dt+230*S*dt*dt,(1+1.8*R(3))*S,0,7);g.fill()}
+      g.globalAlpha=1;
+    }
+  }
+  g.restore();
+  for(const m in act){const q=k[m];g.fillStyle=mix(act[m],[255,255,255],.6);g.fillRect(q.x,-2*S,q.w,4*S)}
+  if($('light').checked&&!$('piano').checked){ // glow on the real keys in the footage
+    const H=+$('klen').value*ww,bh=H*.63;
+    const outline=m=>{
+      const q=k[m];g.beginPath();
+      if(q.b)g.rect(q.x,0,q.w,bh);
+      else{ // white key: go around the neighboring black keys
+        const l=k[m-1]?.b?k[m-1].x+k[m-1].w:q.x,e=k[m+1]?.b?k[m+1].x:q.x+q.w;
+        g.moveTo(l,0);g.lineTo(e,0);g.lineTo(e,bh);g.lineTo(q.x+q.w,bh);g.lineTo(q.x+q.w,H);g.lineTo(q.x,H);g.lineTo(q.x,bh);g.lineTo(l,bh);g.closePath()}
+    };
+    for(const id in lit){
+      const m=+id,q=k[m],{c,a}=lit[m];outline(m);
+      if(soft){const gr=g.createLinearGradient(0,0,0,q.b?bh:H);gr.addColorStop(0,mix(c,[255,255,255],.35));gr.addColorStop(1,mix(c,c,0));
+        g.fillStyle=gr;g.globalAlpha=a*.72;g.shadowColor=mix(c,c,0);g.shadowBlur=22*S;g.fill();g.shadowBlur=0;g.globalAlpha=1}
+      else if(a===1){g.fillStyle=mix(c,c,0);g.fill()}
+    }
+    for(const id in goal){
+      const q=k[id],h=q.b?bh:H;g.save();outline(+id);g.clip();g.fillStyle=mix(c3,c3,0);g.globalAlpha=soft?.8:1;
+      g.fillRect(q.x,h*(1-goal[id]),q.w,h*goal[id]);g.restore();
+    }
+  }
+  if($('piano').checked){
+    const H=Math.min(ww*5.6,h*.32);
+    g.fillStyle='#0b0f11';g.fillRect(0,0,G.L,H);
+    for(const pass of[0,1])for(let m=lo;m<=hi;m++){
+      const q=k[m];if(q.b!==pass)continue;const c=act[m],kh=pass?H*.63:H,gr=g.createLinearGradient(0,0,0,kh);
+      if(pass){gr.addColorStop(0,c?mix(c,[0,0,0],.35):'#34383b');gr.addColorStop(1,c?mix(c,[0,0,0],.05):'#0b0c0e')}
+      else{gr.addColorStop(0,c?mix(c,[255,255,255],.1):'#ddd3c1');gr.addColorStop(1,c?mix(c,[255,255,255],.4):'#faf4e8')}
+      g.fillStyle=pass?'#050607':'#b9ae9a';g.beginPath();g.roundRect(q.x+(pass?0:S*.6),0,q.w-(pass?0:S*1.2),kh,[0,0,4*S,4*S]);g.fill();
+      g.fillStyle=gr;g.beginPath();g.roundRect(q.x+(pass?q.w*.1:S*.6),0,q.w-(pass?q.w*.2:S*1.2),kh-(c?.02:.05)*H,[0,0,4*S,4*S]);g.fill();
+      if(goal[m]){const fh=kh-(c?.02:.05)*H;g.save();g.clip();g.fillStyle=mix(c3,c3,0);g.fillRect(q.x,fh*(1-goal[m]),q.w,fh*goal[m]);g.restore()}
+      if(m%12===0&&ww>14*S){g.fillStyle='#6d6455';g.font=`${Math.min(13*S,ww*.45)}px "Segoe UI",sans-serif`;g.textAlign='center';g.fillText('C'+(m/12-1),q.x+q.w/2,H*.9)}
+    }
+    g.fillStyle='#8c2332';g.fillRect(0,0,G.L,3*S);
+  }
+}
+const fmt=t=>`${Math.floor(t/60)}:${(t%60).toFixed(2).padStart(5,'0')}`;
+function paint(){
+  render();
+  $('seek').max=total();$('seek').value=pos;$('time').textContent=fmt(pos)+' / '+fmt(total());
+  const N=total(),a=from(),b=to(),on=a>0||b<N,at=t=>`calc(8px + (100% - 16px) * ${t/N})`;$('kept').hidden=!on;$('kept').style.left=at(a);$('kept').style.width=`calc((100% - 16px) * ${(b-a)/N})`;
+  $('tInfo').textContent=on?`Keeping ${fmt(a)} to ${fmt(b)}, ${(b-a).toFixed(2)} s in total.`:'Using the full length.';
+  const show=$('guides').checked&&!exporting;$('hA').hidden=$('hB').hidden=!show;
+  gc.width=gc.clientWidth;gc.height=gc.clientHeight;if(!show)return;
+  const w=gc.width,h=gc.height;for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){e.style.left=p.x*100+'%';e.style.top=p.y*100+'%'}
+  const G=geo(w,h),{k,w:kw}=keysFor(G.L),KH=kw*$('klen').value;gg.translate(G.ax,G.ay);gg.rotate(G.r);
+  gg.fillStyle='#fff';gg.fillRect(0,-1,G.L,2);
+  if(!$('piano').checked)for(const m in k){const q=k[m];if(q.b){gg.fillStyle='#f6a45c88';gg.fillRect(q.x,0,q.w,KH*.63)}else{gg.fillStyle='#ffffffaa';gg.fillRect(q.x,0,1,KH);if(m%12===0){gg.font='11px Segoe UI';gg.fillText('C'+(m/12-1),q.x+2,KH+12)}}}
+}
+const crop=()=>$('trim').checked?bars:{x:0,y:0,w:1,h:1};
+async function findBars(){ // compare three moments, so one dark shot is not mistaken for bars
+  const W=1000,H=Math.round(W*vid.videoHeight/vid.videoWidth),c=new OffscreenCanvas(W,H).getContext('2d',{willReadFrequently:true});
+  const col=new Uint8Array(W),row=new Uint8Array(H);
+  for(const f of[.15,.5,.85]){
+    await new Promise(r=>{const k=setTimeout(r,3000);vid.addEventListener('seeked',()=>{clearTimeout(k);r()},{once:true});vid.currentTime=vid.duration*f});
+    c.drawImage(vid,0,0,W,H);const d=c.getImageData(0,0,W,H).data,cc=new Uint32Array(W),rr=new Uint32Array(H);
+    for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i+=4)if(d[i]>26||d[i+1]>26||d[i+2]>26){cc[x]++;rr[y]++}
+    cc.forEach((n,x)=>{if(n>H*.02)col[x]=1});rr.forEach((n,y)=>{if(n>W*.02)row[y]=1});
+  }
+  const span=a=>{let p=a.indexOf(1),q=a.lastIndexOf(1)+1;if(p<0||q-p<a.length*.2)return[0,1];p=p>a.length*.02?p+1:0;q=q<a.length*.98?q-1:a.length;return[p/a.length,(q-p)/a.length]};
+  const[x,w]=span(col),[y,h]=span(row);bars={x,y,w,h};
+  await new Promise(r=>{const k=setTimeout(r,3000);vid.addEventListener('seeked',()=>{clearTimeout(k);r()},{once:true});vid.currentTime=0});
+}
+function size(){
+  let W=1920,H=1080;
+  if(hasVideo){const c=crop();W=c.w*vid.videoWidth;H=c.h*vid.videoHeight;const m=+$('res').value,q=Math.min(1,m/Math.min(W,H),m*16/9/Math.max(W,H));W=2*Math.round(W*q/2);H=2*Math.round(H*q/2)}
+  $('fmt').textContent=`Export: ${W} × ${H}`+(hasVideo?`. Your video: ${vid.videoWidth} × ${vid.videoHeight}.`:'.');if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  const a=$('area'),s=Math.min((a.clientWidth-32)/W,(a.clientHeight-32)/H),f=$('frame').style;
+  f.width=W*s+'px';f.height=H*s+'px';f.left=(a.clientWidth-W*s)/2+'px';f.top=(a.clientHeight-H*s)/2+'px';paint();
+}
+
+/* ---------- Files ---------- */
+for(const s of['lo','hi'])for(let m=21;m<=108;m++)if(!isB(m))$(s).add(new Option(NN[m%12]+(Math.floor(m/12)-1),m));
+function range(lo,hi){$('lo').value=lo;$('hi').value=hi}
+function fit(){let lo=Math.floor((song.lo-2)/12)*12,hi=Math.ceil((song.hi+2)/12)*12;while(hi-lo<48){if(hi<=84)hi+=12;else lo-=12}range(clamp(lo,21,96),clamp(hi,33,108))}
+function setMidi(buf,nm){
+  const s=parseMidi(buf);pause();song=s;synced=false;$('speed').value=+s.bpm.toFixed(2);name=nm.replace(/\.midi?$/i,'');$('nMidi').textContent=`${nm}: ${s.notes.length} notes, ${s.bends?s.bends+' pitch bend messages':'no pitch bend'}. ${s.hasTempo?'Tempo read from file.':'No tempo in file: enter the BPM in step 3.'}`;
+  if(!hasVideo){fit();pos=0;cut.a=0;cut.b=null}paint();
+  const L=[...new Set(s.notes.map(n=>n.m))];(function warm(){const m=L.pop();if(m!==undefined){tone(m);setTimeout(warm,5)}})();
+}
+async function isHevc(f){ // look for an HEVC track in the MP4/MOV index, without reading the whole video
+  for(let p=0;p+8<=f.size;){
+    const d=new DataView(await f.slice(p,p+16).arrayBuffer());let n=d.getUint32(0);const ty=d.getUint32(4);
+    if(n===1&&d.byteLength===16)n=Number(d.getBigUint64(8));else if(n===0)n=f.size-p;
+    if(n<8)return false;
+    if(ty===0x6d6f6f76)return /hvc1|hev1|dvh1|dvhe/.test(new TextDecoder('latin1').decode(await f.slice(p,p+Math.min(n,64e6)).arrayBuffer())); // 'moov'
+    p+=n;
+  }
+  return false;
+}
+function hevcHelp(nm){ // names with characters a shell would interpret are replaced, so the command is safe to paste
+  const ok=!/^-|["$`\\!%\x00-\x1f]/.test(nm),src=ok?nm:'input.mov',dst=src.replace(/\.\w+$/,'')+'-h264.mp4';
+  $('cmd').textContent=`ffmpeg -i "${src}" -map 0:v:0 -map "0:a:0?" -c:v libx264 -crf 18 -preset fast -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart "${dst}"`;
+  $('bCopy').textContent='Copy command';$('hevc').hidden=false;
+}
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('cmd').textContent);$('bCopy').textContent='Copied'}catch{getSelection().selectAllChildren($('cmd'));$('bCopy').textContent='Selected. Press Ctrl+C or Cmd+C'}};
+function setVideo(f){
+  cut.a=0;cut.b=null;  $('hevc').hidden=true;pause();const u=URL.createObjectURL(f);hasVideo=false;
+  vid.onerror=async()=>{
+    vid.onloadeddata=null;hasVideo=false;pos=0;$('nVideo').textContent='No video loaded.';size();
+    const h=await isHevc(f).catch(()=>false);if(vid.src!==u)return;
+    if(h){say('');hevcHelp(f.name)}else say('Your browser cannot play this video. Try converting it to an H.264 MP4.')};
+  vid.onloadeddata=async()=>{
+    vid.onloadeddata=null;
+    if(!vid.videoWidth)return vid.onerror(); // sound loaded, but the picture cannot be decoded
+    if(!isFinite(vid.duration)){ // recorded WebM files only reveal their length after a seek to the end
+      await new Promise(r=>{const k=setTimeout(r,5000);vid.ondurationchange=()=>{if(isFinite(vid.duration)){clearTimeout(k);r()}};vid.currentTime=1e7});
+      vid.ondurationchange=null;if(!isFinite(vid.duration))return vid.onerror();
+      await new Promise(r=>{vid.onseeked=r;vid.currentTime=0;setTimeout(r,3000)});vid.onseeked=null}
+    say('Checking the video format…');await findBars();if(vid.src!==u)return;
+    hasVideo=true;videoName=f.name;pos=0;$('nVideo').textContent=f.name;$('bg').value='video';$('piano').checked=false;range(21,108);say('');bgChange();size()};
+  vid.src=u;vid.load();
+}
+async function open(f){if(!f||exporting)return;say('');try{if(/\.midi?$/i.test(f.name))setMidi(await f.arrayBuffer(),f.name);else if(f.type.startsWith('video/'))setVideo(f);else say('Choose a video or a .mid file.')}catch(e){say(e instanceof RangeError?'This MIDI file is damaged.':e.message)}}
+for(const t of['Video','Midi']){$('b'+t).onclick=()=>$('f'+t).click();$('f'+t).onchange=e=>{open(e.target.files[0]);e.target.value=''}}
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',async e=>{e.preventDefault();for(const f of[...e.dataTransfer.files])await open(f)});
+
+/* ---------- Export ---------- */
+async function warmUp(opt,active){ // the first recording in a session can lose seconds of picture while the video encoder starts, so make a throwaway one first
+  const st=cv.captureStream(60),r=new MediaRecorder(st,opt);let ready=false;const t=performance.now();
+  r.ondataavailable=e=>{if(e.data.size)ready=true};r.onerror=()=>ready=true;r.start(100);
+  while(!ready&&active()&&performance.now()-t<15000){render();await new Promise(requestAnimationFrame)}
+  if(r.state!=='inactive')r.stop();st.getTracks().forEach(t=>t.stop());
+}
+async function startExport(){
+  if(noMidi())return;
+  pause();audio();await ac.resume();
+  const clear=$('bg').value==='clear';
+  const type=(clear?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.640033,opus','video/webm;codecs=vp9,opus','video/webm']).find(t=>MediaRecorder.isTypeSupported(t));
+  if(!type)return say('This browser cannot export video. Use Chrome or Edge.');
+  const st=new MediaStream([...cv.captureStream(60).getVideoTracks(),...rec.stream.getAudioTracks()]);
+  const r=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:18e6}),parts=[];
+  exporting={r,ok:false};r.ondataavailable=e=>e.data.size&&parts.push(e.data);
+  r.onerror=()=>{say('Export failed.');finish(false)};
+  r.onstop=()=>{const ok=exporting.ok;st.getVideoTracks()[0].stop();exporting=null;lock(false);
+    if(ok){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type}));a.download=(hasVideo?videoName.replace(/\.\w+$/,''):name)+'-overlay.'+(type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saved '+a.download+' to your downloads folder.')}paint()};
+  const mine=exporting;lock(true);say('Preparing export…');await seek(from());
+  await warmUp({mimeType:type.replace(/,.*/,''),videoBitsPerSecond:18e6},()=>exporting===mine);if(exporting!==mine)return;say('Exporting…');
+  r.start(1000);await play();if(!playing&&exporting)finish(false);
+}
+function finish(ok){if(!exporting)return;exporting.ok=ok;pause();const r=exporting.r;setTimeout(()=>{if(r.state!=='inactive')r.stop();else if(exporting){exporting=null;lock(false);paint()}},150)}
+function lock(v){document.querySelectorAll('button,input,select').forEach(e=>{if(e.id!=='exp')e.disabled=v});$('exp').textContent=v?'Cancel export':'Export video'}
+$('exp').onclick=()=>{if(exporting){say('Export canceled.');finish(false)}else startExport()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&exporting){say('Export stopped because the tab was hidden. Keep it visible and try again.');finish(false)}});
+
+/* ---------- Controls ---------- */
+$('bInfo').onclick=()=>{const p=$('pInfo');p.hidden=!p.hidden;$('bInfo').setAttribute('aria-expanded',!p.hidden)};
+$('play').onclick=()=>playing?pause():play();
+const setRepeat=()=>{repeat=!repeat;$('repeat').setAttribute('aria-pressed',repeat)};$('repeat').onclick=setRepeat;
+$('seek').oninput=e=>jump(+e.target.value);
+$('sFirst').onclick=()=>{if(noMidi())return;pause();synced=true;$('off').value=(pos-song.first/speed()).toFixed(3);say('First note set. Now find the last note you strike.');paint()};
+$('sLast').onclick=()=>{
+  if(noMidi())return;
+  pause();const f=off()+song.first/speed(),d=pos-f,s=(song.last-song.first)/d;
+  if(!(d>0)||s<.1||s>4)return say('Set the first note, then move to the last note before pressing this.');
+  $('speed').value=(s*song.bpm).toFixed(3);$('off').value=(f-song.first/s).toFixed(3);say('Synced to both notes.');paint()};
+function mark(end){
+  if(!hasVideo&&noMidi())return;pause();const a=end?from():pos,b=end?pos:to();
+  if(b-a<.2)return say('The start must come before the end.');
+  cut.a=a;cut.b=b<total()-.01?b:null;say(end?'End set.':'Start set.');paint()}
+$('tStart').onclick=()=>mark(false);$('tEnd').onclick=()=>mark(true);
+$('tReset').onclick=()=>{cut.a=0;cut.b=null;say('');paint()};
+$('off').onchange=()=>jump(pos);
+$('speed').onfocus=()=>oldSpeed=speed();
+$('speed').onchange=()=>{if(synced)$('off').value=(off()+song.first/oldSpeed-song.first/speed()).toFixed(3);oldSpeed=speed();jump(pos)}; // keep a synced first note in place
+$('bend').onchange=()=>jump(pos);
+for(const i of['trim','res'])$(i).onchange=size;
+function bgChange(){$('frame').classList.toggle('checker',$('bg').value==='clear')}
+for(const i of['bg','c1','c2','c3','win','dim','lines','light','klen','piano','guides','lo','hi'])$(i).addEventListener('input',()=>{
+  if(+$('hi').value-+$('lo').value<12){if(i==='lo')$('lo').value=Math.min(+$('lo').value,96);const o=[...$('hi').options].find(o=>+o.value>=+$('lo').value+12);$('hi').value=o.value}
+  bgChange();paint()});
+for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){
+  const set=(x,y)=>{p.x=clamp(x,0,1);p.y=clamp(y,0,1);if(B.x-A.x<.1)p===A?A.x=B.x-.1:B.x=A.x+.1;paint()};
+  e.onpointerdown=v=>e.setPointerCapture(v.pointerId);
+  e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=$('frame').getBoundingClientRect();set((v.clientX-r.left)/r.width,(v.clientY-r.top)/r.height)};
+  e.onkeydown=v=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[v.key];if(d){v.preventDefault();v.stopPropagation();set(p.x+d[0]*.001,p.y+d[1]*.001)}};
+}
+addEventListener('click',e=>{if(e.detail&&e.target.tagName==='BUTTON')e.target.blur()});
+addEventListener('keydown',e=>{
+  if(exporting)return;const t=e.target;if((t.matches('input,select')&&t.id!=='seek')||(e.key===' '&&t.tagName==='BUTTON'))return;
+  if(e.key===' '){e.preventDefault();playing?pause():play()}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey){if(e.key==='l'&&!e.repeat)setRepeat();if(e.key==='i')mark(false);if(e.key==='o')mark(true)}
+  const s={ArrowLeft:-1,ArrowRight:1,',':-1/30,'.':1/30}[e.key];if(s){e.preventDefault();jump(pos+s*(e.shiftKey?5:1))}});
+$('play').title='Space. Arrow keys move 1 second, comma and period move one frame, I and O mark the trim start and end.';
+new ResizeObserver(size).observe($('area'));
+fit();size();
+</script></body></html>
