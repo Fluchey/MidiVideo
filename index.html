@@ -38,13 +38,30 @@ input[type=number]{width:96px}
 #hevc{border:1px solid var(--acc);border-radius:6px;padding:8px 10px;margin:8px 0}#hevc p:first-child{margin-top:0;color:var(--ink)}
 #cmd{display:block;padding:8px;border-radius:6px;background:var(--bg);font:12px/1.5 Consolas,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
 #msg{color:var(--acc);min-height:1.4em}
+/* phones and upright tablets: preview and controls on top, settings scroll below */
+.step{display:none;min-width:44px;font-size:17px;line-height:1}
+@media (max-width:700px),(orientation:portrait) and (max-width:1100px){
+body{height:100dvh;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr);overscroll-behavior:none}
+#area{height:min(100vw*var(--ratio,.5625),45dvh)}
+aside{grid-row:3;grid-column:1;border-left:0}
+#bar{overflow:clip;flex-wrap:wrap;gap:8px;padding:10px 12px 4px;border-bottom:1px solid var(--line)}
+#time{margin-left:auto}#track{order:1;flex:1 0 100%;padding:12px 0 18px}#kept{bottom:9px}.cut{bottom:3px}
+}
+@media (max-height:500px) and (orientation:landscape){body{grid-template-columns:1fr 270px}#bar{gap:8px;padding:4px 12px}aside{padding:12px}}
+@media (max-width:700px),(orientation:portrait) and (max-width:1100px),(pointer:coarse){
+.step{display:block}button,select,input[type=number]{min-height:42px}select,input[type=number]{font-size:16px}
+input[type=checkbox]{width:22px;height:22px}input[type=range]{height:28px}
+.handle,.grip,.cut,.info{min-height:0}.handle::after,.grip::after,.info::after{content:"";position:absolute;inset:-10px}.info{position:relative}
+.cut{width:18px;height:20px;margin-left:-18px}#cB{margin-left:0}.cut::after{content:"";position:absolute;inset:-4px -4px -10px -12px}#cB::after{inset:-4px -12px -10px -4px}
+.mouse{display:none}
+}
 </style></head><body>
 <div id="area"><div id="frame"><canvas id="cv"></canvas><canvas id="guide"></canvas>
 <button class="handle" id="hA" aria-label="Left edge of keyboard, arrow keys move it"></button>
 <button class="handle" id="hB" aria-label="Right edge of keyboard, arrow keys move it"></button>
 <button class="handle" id="hS" aria-label="Color split, arrow keys move it" title="Drag to move the color split" hidden></button>
 <button class="grip" id="gL" title="Drag to change the lowest key"></button><button class="grip" id="gH" title="Drag to change the highest key"></button></div></div>
-<div id="bar"><button id="play" class="main">Play</button><button id="repeat" aria-pressed="false" title="Repeat until you pause. Shortcut: L.">Loop</button><div id="track"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position"><div id="kept" hidden></div><button class="cut" id="cA" title="Drag to trim the start" hidden></button><button class="cut" id="cB" title="Drag to trim the end" hidden></button></div><span id="time"></span></div>
+<div id="bar"><button id="play" class="main">Play</button><button id="repeat" aria-pressed="false" title="Repeat until you pause. Shortcut: L.">Loop</button><button class="step" id="fB" aria-label="Back one frame">‹</button><button class="step" id="fF" aria-label="Forward one frame">›</button><div id="track"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position"><div id="kept" hidden></div><button class="cut" id="cA" title="Drag to trim the start" hidden></button><button class="cut" id="cB" title="Drag to trim the end" hidden></button></div><span id="time"></span></div>
 <aside>
 <section><h2>1. Files</h2>
 <button class="wide" id="bVideo">Open video of you playing</button><p id="nVideo">No video yet. A video is optional.</p>
@@ -52,8 +69,8 @@ input[type=number]{width:96px}
 <p>With ffmpeg, run this in the folder that holds the video:</p><code id="cmd"></code><button class="wide" id="bCopy">Copy command</button>
 <p>Prefer an app? HandBrake is free: open the video and choose an H.264 preset.</p>
 <p>For future iPhone videos: Settings &gt; Camera &gt; Formats &gt; Most Compatible.</p></div>
-<button class="wide" id="bMidi">Open MIDI file</button><p id="nMidi">No MIDI file yet. You can also drop files here.</p>
-<input type="file" id="fVideo" accept="video/*" hidden><input type="file" id="fMidi" accept=".mid,.midi" hidden></section>
+<button class="wide" id="bMidi">Open MIDI file</button><p id="nMidi">No MIDI file yet.<span class="mouse"> You can also drop files here.</span></p>
+<input type="file" id="fVideo" accept="video/*" hidden><input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi,audio/mid" hidden></section>
 <section><h2>Video format</h2>
 <label>Trim black bars<input type="checkbox" id="trim" checked></label>
 <label>Export size<select id="res"><option value="1080">Full HD</option><option value="2160">Up to 4K</option></select></label><p id="fmt"></p></section>
@@ -338,10 +355,10 @@ function paint(){
   const ends=$('ends').checked&&!exporting,has=song.notes.length;$('eInfo').hidden=!$('ends').checked;
   if($('ends').checked){const o=song.notes.filter(n=>n.m<+$('lo').value||n.m>+$('hi').value).length;
     $('eInfo').textContent=has?`This MIDI file goes from ${noteName(song.lo)} to ${noteName(song.hi)}.`+(o?` ${o} of its ${has} notes ${o===1?'is':'are'} outside the keys in view.`:' All notes are in view.'):'Open a MIDI file to see its range.'}
-  gc.width=gc.clientWidth;gc.height=gc.clientHeight;if(!show&&!ends)return;
-  const w=gc.width,h=gc.height,G=geo(w,h),{k,w:kw}=keysFor(G.L),KH=kw*$('klen').value,front=$('piano').checked?pianoH(kw,h):KH;
+  const dpr=devicePixelRatio||1;gc.width=gc.clientWidth*dpr;gc.height=gc.clientHeight*dpr;if(!show&&!ends)return;
+  const w=gc.clientWidth,h=gc.clientHeight,G=geo(w,h),{k,w:kw}=keysFor(G.L),KH=kw*$('klen').value,front=$('piano').checked?pianoH(kw,h):KH;
   for(const[e,X]of[[$('hA'),0],[$('hB'),G.L]]){e.style.left=G.ax+X*Math.cos(G.r)+'px';e.style.top=G.ay+X*Math.sin(G.r)+'px'}
-  gg.translate(G.ax,G.ay);gg.rotate(G.r);
+  gg.scale(dpr,dpr);gg.translate(G.ax,G.ay);gg.rotate(G.r);
   if(show){
   gg.fillStyle='#fff';gg.fillRect(0,-1,G.L,2);
   if(!$('piano').checked)for(const m in k){const q=k[m];if(q.b){gg.fillStyle='#f6a45c88';gg.fillRect(q.x,0,q.w,KH*.63)}else{gg.fillStyle='#ffffffaa';gg.fillRect(q.x,0,1,KH);if(m%12===0){gg.font='11px Segoe UI';gg.fillText('C'+(m/12-1),q.x+2,KH+12)}}}
@@ -384,7 +401,7 @@ function size(){
   let W=1920,H=1080;
   if(hasVideo){const c=crop();W=c.w*vid.videoWidth;H=c.h*vid.videoHeight;const m=+$('res').value,q=Math.min(1,m/Math.min(W,H),m*16/9/Math.max(W,H));W=2*Math.round(W*q/2);H=2*Math.round(H*q/2)}
   $('fmt').textContent=`Export: ${W} × ${H}`+(hasVideo?`. Your video: ${vid.videoWidth} × ${vid.videoHeight}.`:'.');if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
-  const a=$('area'),s=Math.min((a.clientWidth-32)/W,(a.clientHeight-32)/H),f=$('frame').style;
+  document.body.style.setProperty('--ratio',H/W);const a=$('area'),edge=matchMedia('(max-width:700px),(orientation:portrait) and (max-width:1100px)').matches?0:32,s=Math.min((a.clientWidth-edge)/W,(a.clientHeight-edge)/H),f=$('frame').style;
   f.width=W*s+'px';f.height=H*s+'px';f.left=(a.clientWidth-W*s)/2+'px';f.top=(a.clientHeight-H*s)/2+'px';paint();
 }
 
@@ -429,6 +446,7 @@ function setVideo(f){
       await new Promise(r=>{vid.onseeked=r;vid.currentTime=0;setTimeout(r,3000)});vid.onseeked=null}
     say('Checking the video format…');await findBars();if(vid.src!==u)return;
     hasVideo=true;videoName=f.name;pos=0;$('nVideo').textContent=f.name;$('bg').value='video';$('piano').checked=false;range(21,108);say('');bgChange();size()};
+  vid.onloadedmetadata=()=>setTimeout(async()=>{if(vid.src!==u||vid.readyState>1)return;vid.muted=true;try{await vid.play()}catch{}vid.pause();vid.muted=false},1500);
   vid.src=u;vid.load();
 }
 async function open(f){if(!f||exporting)return;say('');try{if(/\.midi?$/i.test(f.name))setMidi(await f.arrayBuffer(),f.name);else if(f.type.startsWith('video/'))setVideo(f);else say('Choose a video or a .mid file.')}catch(e){say(e instanceof RangeError?'This MIDI file is damaged.':e.message)}}
@@ -453,7 +471,7 @@ async function startExport(){
   if(noMidi())return;
   pause();audio();await ac.resume();
   const clear=$('bg').value==='clear';
-  const type=(clear?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.640033,opus','video/webm;codecs=vp9,opus','video/webm']).find(t=>MediaRecorder.isTypeSupported(t));
+  const type=(clear?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.640033,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']).find(t=>MediaRecorder.isTypeSupported(t));
   if(!type)return say('This browser cannot export video. Use Chrome or Edge.');
   const st=new MediaStream([...cv.captureStream(60).getVideoTracks(),...rec.stream.getAudioTracks()]);
   const r=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:18e6}),parts=[];
@@ -461,12 +479,13 @@ async function startExport(){
   r.onerror=()=>{say('Export failed.');finish(false)};
   r.onstop=()=>{const ok=exporting.ok;st.getVideoTracks()[0].stop();exporting=null;lock(false);
     if(ok){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type}));a.download=(hasVideo?videoName.replace(/\.\w+$/,''):name)+'-overlay.'+(type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saved '+a.download+' to your downloads folder.');countEvent('export-finished','Export finished')}paint()};
-  const mine=exporting;lock(true);say('Preparing export…');await seek(from());
+  const mine=exporting;lock(true);navigator.wakeLock?.request('screen').then(w=>{if(exporting===mine)wake=w;else w.release()}).catch(()=>{});say('Preparing export…');await seek(from());
   await warmUp({mimeType:type.replace(/,.*/,''),videoBitsPerSecond:18e6},()=>exporting===mine);if(exporting!==mine)return;say('Exporting…');
   r.start(1000);await play();if(!playing&&exporting)finish(false);
 }
 function finish(ok){if(!exporting)return;exporting.ok=ok;pause();const r=exporting.r;setTimeout(()=>{if(r.state!=='inactive')r.stop();else if(exporting){exporting=null;lock(false);paint()}},150)}
-function lock(v){document.querySelectorAll('button,input,select').forEach(e=>{if(e.id!=='exp')e.disabled=v});$('exp').textContent=v?'Cancel export':'Export video'}
+let wake=null; // keeps the screen on while exporting
+function lock(v){if(!v){wake?.release();wake=null}document.querySelectorAll('button,input,select').forEach(e=>{if(e.id!=='exp')e.disabled=v});$('exp').textContent=v?'Cancel export':'Export video'}
 $('exp').onclick=()=>{if(exporting){say('Export canceled.');finish(false)}else startExport()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&exporting){say('Export stopped because the tab was hidden. Keep it visible and try again.');finish(false)}});
 
@@ -474,6 +493,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&exporting)
 $('bInfo').onclick=()=>{const p=$('pInfo');p.hidden=!p.hidden;$('bInfo').setAttribute('aria-expanded',!p.hidden)};
 $('play').onclick=()=>playing?pause():play();
 const setRepeat=()=>{repeat=!repeat;$('repeat').setAttribute('aria-pressed',repeat)};$('repeat').onclick=setRepeat;
+$('fB').onclick=()=>jump(pos-1/30);$('fF').onclick=()=>jump(pos+1/30);
 $('seek').oninput=e=>jump(+e.target.value);
 $('sFirst').onclick=()=>{if(noMidi())return;pause();synced=true;$('off').value=(pos-song.first/speed()).toFixed(3);say('First note set. Now find the last note you strike.');paint()};
 $('sLast').onclick=()=>{
@@ -490,7 +510,7 @@ for(const[id,end]of[['cA',false],['cB',true]]){
   const e=$(id),set=t=>{ // the preview follows the handle
     pause();if(end){t=clamp(t,from()+.2,total());cut.b=t<total()-.01?t:null}else{t=clamp(t,0,to()-.2);cut.a=t}seek(t)};
   e.onpointerdown=v=>{e.setPointerCapture(v.pointerId);say('')};
-  e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=$('track').getBoundingClientRect();set((v.clientX-r.left-8+(end?-6:6))/(r.width-16)*total())};
+  e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=$('track').getBoundingClientRect();set((v.clientX-r.left-8+e.offsetWidth/(end?-2:2))/(r.width-16)*total())};
   e.onkeydown=v=>{const d={ArrowLeft:-1,ArrowRight:1}[v.key];if(d){v.preventDefault();v.stopPropagation();set((end?to():from())+d*(v.shiftKey?1:1/30))}};
 }
 $('tReset').onclick=()=>{cut.a=0;cut.b=null;say('');paint()};

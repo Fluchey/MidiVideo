@@ -4,7 +4,7 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 
 **[Open the app](https://fluchey.github.io/MidiVideo/)**
 
-**Works best in Chrome or Edge on a computer.** Other browsers may not support every feature, especially video export.
+**Works best in Chrome or Edge on a computer.** Other browsers may not support every feature, especially video export. The layout adapts to phones and tablets, but long videos and exports are best done on a computer.
 
 ![Animated demo: colored notes fall onto a virtual piano, and the keys light up as they land](images/demo.gif)
 
