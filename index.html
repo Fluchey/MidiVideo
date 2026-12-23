@@ -11,6 +11,7 @@ body{margin:0;height:100vh;display:grid;grid-template:1fr auto/1fr 310px;backgro
 #frame canvas{position:absolute;inset:0;width:100%;height:100%}
 #guide{pointer-events:none}
 .handle{position:absolute;width:26px;height:26px;margin:-13px;padding:0;border-radius:50%;border:2px solid #fff;background:#f6a45c99;cursor:grab;touch-action:none}
+.cut{position:absolute;bottom:-1px;width:13px;height:16px;margin-left:-13px;padding:0;border:0;border-radius:5px 0 0 5px;background:var(--acc);cursor:ew-resize;touch-action:none}.cut:hover{background:#ffb676}#cB{margin-left:0;border-radius:0 5px 5px 0}
 .grip{position:absolute;width:58px;height:24px;margin:-12px -29px;padding:0;border-radius:12px;border-color:var(--mute);font-size:12px;line-height:1;white-space:nowrap;cursor:ew-resize;touch-action:none}
 #hS{width:36px;height:32px;margin:-16px -18px;border:0;border-radius:6px;background:none;cursor:ew-resize}#hS:hover{background:#ffffff26}
 aside{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow:auto}
@@ -31,8 +32,8 @@ label{display:flex;justify-content:space-between;align-items:center;gap:10px;mar
 input[type=range]{accent-color:var(--acc);width:140px}input[type=checkbox]{accent-color:var(--acc);width:17px;height:17px}
 input[type=number]{width:96px}
 #bar{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);min-width:0}
-#track{flex:1;min-width:60px;position:relative}#seek{width:100%;margin:0;display:block}
-#kept{position:absolute;bottom:-6px;height:4px;border-radius:2px;background:var(--acc);pointer-events:none}#time{font-variant-numeric:tabular-nums;white-space:nowrap}
+#track{flex:1;min-width:60px;position:relative;padding:14px 0}#seek{width:100%;margin:0;display:block}
+#kept{position:absolute;bottom:5px;height:4px;border-radius:2px;background:var(--acc);pointer-events:none}#time{font-variant-numeric:tabular-nums;white-space:nowrap}
 #play{min-width:76px}#repeat[aria-pressed=true]{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
 #hevc{border:1px solid var(--acc);border-radius:6px;padding:8px 10px;margin:8px 0}#hevc p:first-child{margin-top:0;color:var(--ink)}
 #cmd{display:block;padding:8px;border-radius:6px;background:var(--bg);font:12px/1.5 Consolas,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
@@ -43,7 +44,7 @@ input[type=number]{width:96px}
 <button class="handle" id="hB" aria-label="Right edge of keyboard, arrow keys move it"></button>
 <button class="handle" id="hS" aria-label="Color split, arrow keys move it" title="Drag to move the color split" hidden></button>
 <button class="grip" id="gL" title="Drag to change the lowest key"></button><button class="grip" id="gH" title="Drag to change the highest key"></button></div></div>
-<div id="bar"><button id="play" class="main">Play</button><button id="repeat" aria-pressed="false" title="Repeat until you pause. Shortcut: L.">Loop</button><div id="track"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position"><div id="kept" hidden></div></div><span id="time"></span></div>
+<div id="bar"><button id="play" class="main">Play</button><button id="repeat" aria-pressed="false" title="Repeat until you pause. Shortcut: L.">Loop</button><div id="track"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position"><div id="kept" hidden></div><button class="cut" id="cA" title="Drag to trim the start" hidden></button><button class="cut" id="cB" title="Drag to trim the end" hidden></button></div><span id="time"></span></div>
 <aside>
 <section><h2>1. Files</h2>
 <button class="wide" id="bVideo">Open video of you playing</button><p id="nVideo">No video yet. A video is optional.</p>
@@ -59,6 +60,7 @@ input[type=number]{width:96px}
 <section><h2>2. Line up with the keys</h2>
 <p>Drag the two round handles to the left and right ends of the keyboard, along the back edge of the keys, where the notes should land. Drag the key names below the keyboard to show more or fewer keys.</p>
 <label>Lowest key in view<select id="lo"></select></label><label>Highest key in view<select id="hi"></select></label>
+<label>Show lowest and highest note<input type="checkbox" id="ends"></label><p id="eInfo" hidden></p>
 <div class="row"><label for="piano">Draw virtual piano</label><button class="info" id="bInfo" aria-label="About the virtual piano" aria-expanded="false" aria-controls="pInfo">i</button><input type="checkbox" id="piano" checked></div>
 <p id="pInfo" hidden>Draws a keyboard for the notes to land on. Use it when no real keyboard is visible: without a video, or on a dark, green or transparent background. Turn it off when your real keys are in view, because it covers them. “Light up pressed keys” then makes the real keys glow. Opening a video turns it off for you.</p>
 <label>Light up pressed keys<input type="checkbox" id="light" checked></label>
@@ -70,7 +72,7 @@ input[type=number]{width:96px}
 <label>MIDI starts at (s)<input type="number" id="off" step="0.01" value="0"></label>
 <label>Tempo (BPM)<input type="number" id="speed" step="0.1" min="5" max="999" value="120"></label></section>
 <section><h2>Trim start and end</h2>
-<p>Move to a position and mark it. Only the part in between is played and exported. Your original file is not changed.</p>
+<p>Drag the two orange handles under the position slider, or move to a position and mark it. Only the part in between is played and exported. Your original file is not changed.</p>
 <button class="wide" id="tStart">Start here</button><button class="wide" id="tEnd">End here</button><button class="wide" id="tReset">Use full length</button><p id="tInfo"></p></section>
 <section><h2>4. Look</h2>
 <label>Background<select id="bg"><option value="video">Video</option><option value="dark">Dark</option><option value="green">Green screen</option><option value="clear">Transparent</option></select></label>
@@ -238,7 +240,13 @@ function keysFor(W){
   for(let m=lo;m<=hi;m++)if(isB(m))k[m]={x:i*w-bw/2+sh[m%12]*bw,w:bw,b:1};else k[m]={x:i++*w,w,b:0};
   return{k,w,lo,hi};
 }
-function geo(w,h){const ax=A.x*w,ay=A.y*h,bx=B.x*w,by=B.y*h;return{ax,ay,L:Math.hypot(bx-ax,by-ay),r:Math.atan2(by-ay,bx-ax)}}
+const pianoH=(kw,h)=>Math.min(kw*5.6,h*.32);
+function geo(w,h){ // where the keyboard line is; the virtual piano is shifted if needed so that all of it stays in the picture
+  let ax=A.x*w,ay=A.y*h,bx=B.x*w,by=B.y*h,dx=0,dy=0;const L=Math.hypot(bx-ax,by-ay),r=Math.atan2(by-ay,bx-ax);
+  if($('piano').checked){
+    const H=pianoH(keysFor(L).w,h),s=-H*Math.sin(r);
+    dy=Math.min(0,h*.995-Math.max(ay,by)-H*Math.cos(r));dx=Math.max(0,-ax-s)+Math.min(0,w-bx-s)}
+  return{ax:ax+dx,ay:ay+dy,L,r,dx,dy}}
 function render(){
   const w=cv.width,h=cv.height,bg=$('bg').value,T=midiT(pos),win=+$('win').value;
   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);
@@ -305,7 +313,7 @@ function render(){
     }
   }
   if($('piano').checked){
-    const H=Math.min(ww*5.6,h*.32);
+    const H=pianoH(ww,h);
     g.fillStyle='#0b0f11';g.fillRect(0,0,G.L,H);
     for(const pass of[0,1])for(let m=lo;m<=hi;m++){
       const q=k[m];if(q.b!==pass)continue;const c=act[m],kh=pass?H*.63:H,gr=g.createLinearGradient(0,0,0,kh);
@@ -323,15 +331,20 @@ const fmt=t=>`${Math.floor(t/60)}:${(t%60).toFixed(2).padStart(5,'0')}`;
 function paint(){
   render();
   $('seek').max=total();$('seek').value=pos;$('time').textContent=fmt(pos)+' / '+fmt(total());
-  const N=total(),a=from(),b=to(),on=a>0||b<N,at=t=>`calc(8px + (100% - 16px) * ${t/N})`;$('kept').hidden=!on;$('kept').style.left=at(a);$('kept').style.width=`calc((100% - 16px) * ${(b-a)/N})`;
+  const N=total(),a=from(),b=to(),on=a>0||b<N,at=t=>`calc(8px + (100% - 16px) * ${t/N})`;$('kept').hidden=!hasVideo&&!song.notes.length;$('kept').style.left=at(a);$('kept').style.width=`calc((100% - 16px) * ${(b-a)/N})`;
+  for(const[id,t,l]of[['cA',a,'start'],['cB',b,'end']]){const e=$(id);e.hidden=!hasVideo&&!song.notes.length;e.style.left=at(t);e.setAttribute('aria-label',`Trim ${l}, ${fmt(t)}, arrow keys move it`)}
   $('tInfo').textContent=on?`Keeping ${fmt(a)} to ${fmt(b)}, ${(b-a).toFixed(2)} s in total.`:'Using the full length.';
   const show=$('guides').checked&&!exporting;$('hA').hidden=$('hB').hidden=!show;$('hS').hidden=true;$('gL').hidden=$('gH').hidden=!show;
-  gc.width=gc.clientWidth;gc.height=gc.clientHeight;if(!show)return;
-  const w=gc.width,h=gc.height;for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){e.style.left=p.x*100+'%';e.style.top=p.y*100+'%'}
-  const G=geo(w,h),{k,w:kw}=keysFor(G.L),KH=kw*$('klen').value;gg.translate(G.ax,G.ay);gg.rotate(G.r);
+  const ends=$('ends').checked&&!exporting,has=song.notes.length;$('eInfo').hidden=!$('ends').checked;
+  if($('ends').checked){const o=song.notes.filter(n=>n.m<+$('lo').value||n.m>+$('hi').value).length;
+    $('eInfo').textContent=has?`This MIDI file goes from ${noteName(song.lo)} to ${noteName(song.hi)}.`+(o?` ${o} of its ${has} notes ${o===1?'is':'are'} outside the keys in view.`:' All notes are in view.'):'Open a MIDI file to see its range.'}
+  gc.width=gc.clientWidth;gc.height=gc.clientHeight;if(!show&&!ends)return;
+  const w=gc.width,h=gc.height,G=geo(w,h),{k,w:kw}=keysFor(G.L),KH=kw*$('klen').value,front=$('piano').checked?pianoH(kw,h):KH;
+  for(const[e,X]of[[$('hA'),0],[$('hB'),G.L]]){e.style.left=G.ax+X*Math.cos(G.r)+'px';e.style.top=G.ay+X*Math.sin(G.r)+'px'}
+  gg.translate(G.ax,G.ay);gg.rotate(G.r);
+  if(show){
   gg.fillStyle='#fff';gg.fillRect(0,-1,G.L,2);
   if(!$('piano').checked)for(const m in k){const q=k[m];if(q.b){gg.fillStyle='#f6a45c88';gg.fillRect(q.x,0,q.w,KH*.63)}else{gg.fillStyle='#ffffffaa';gg.fillRect(q.x,0,1,KH);if(m%12===0){gg.font='11px Segoe UI';gg.fillText('C'+(m/12-1),q.x+2,KH+12)}}}
-  const front=$('piano').checked?Math.min(kw*5.6,h*.32):KH;
   for(const[id,sel,X]of[['gL','lo',29],['gH','hi',G.L-29]]){ // key names under both ends of the keyboard
     const e=$(id),c=Math.cos(G.r),n=Math.sin(G.r),Y=front+20,t='◂ '+$(sel).selectedOptions[0].text+' ▸';
     if(e.textContent!==t){e.textContent=t;e.setAttribute('aria-label',(sel==='lo'?'Lowest':'Highest')+' key in view, '+$(sel).selectedOptions[0].text+', arrow keys change it')}
@@ -344,7 +357,14 @@ function paint(){
     gg.beginPath();gg.moveTo(top+1.5,-24);gg.lineTo(top+1.5,-10);gg.lineTo(top-13,-17);gg.closePath();gg.lineWidth=3;gg.strokeStyle='#0b0f11';gg.stroke();gg.fillStyle=$('c2').value;gg.fill(); // arrow points to the low side
     const X=top-5,Y=-17,c=Math.cos(G.r),n=Math.sin(G.r),e=$('hS');e.hidden=false;e.style.left=G.ax+X*c-Y*n+'px';e.style.top=G.ay+X*n+Y*c+'px';
   }
+  }
+  if(ends&&has)for(const[m,side]of[[song.lo,-1],[song.hi,1]]){ // outline the outermost notes; the labels point away from each other
+    const q=k[m];if(!q)continue;const H=q.b?front*.63:front,t=noteName(m);gg.font='600 12px "Segoe UI",sans-serif';gg.textAlign='center';gg.textBaseline='middle';
+    for(const[c,l]of[['#0b0f11',6],['#ffe14d',3]]){gg.strokeStyle=c;gg.lineWidth=l;gg.strokeRect(q.x+1.5,1.5,q.w-3,H-3)}
+    const W=gg.measureText(t).width+12,X=clamp(q.x+q.w/2+side*(W/2-q.w/2),W/2,G.L-W/2),Y=q.b?H-13:H*.74;
+    gg.beginPath();gg.roundRect(X-W/2,Y-9,W,18,9);gg.fillStyle='#ffe14d';gg.fill();gg.lineWidth=1.5;gg.strokeStyle='#0b0f11';gg.stroke();gg.fillStyle='#0b0f11';gg.fillText(t,X,Y+.5)}
 }
+const noteName=m=>NN[m%12]+(Math.floor(m/12)-1);
 const splitX=(k,m)=>k[m].b?k[m].x:k[m-1]?.b?k[m-1].x+k[m-1].w:k[m].x; // where key m starts, along the back edge
 const crop=()=>$('trim').checked?bars:{x:0,y:0,w:1,h:1};
 async function findBars(){ // compare three moments, so one dark shot is not mistaken for bars
@@ -466,6 +486,13 @@ function mark(end){
   if(b-a<.2)return say('The start must come before the end.');
   cut.a=a;cut.b=b<total()-.01?b:null;say(end?'End set.':'Start set.');paint()}
 $('tStart').onclick=()=>mark(false);$('tEnd').onclick=()=>mark(true);
+for(const[id,end]of[['cA',false],['cB',true]]){
+  const e=$(id),set=t=>{ // the preview follows the handle
+    pause();if(end){t=clamp(t,from()+.2,total());cut.b=t<total()-.01?t:null}else{t=clamp(t,0,to()-.2);cut.a=t}seek(t)};
+  e.onpointerdown=v=>{e.setPointerCapture(v.pointerId);say('')};
+  e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=$('track').getBoundingClientRect();set((v.clientX-r.left-8+(end?-6:6))/(r.width-16)*total())};
+  e.onkeydown=v=>{const d={ArrowLeft:-1,ArrowRight:1}[v.key];if(d){v.preventDefault();v.stopPropagation();set((end?to():from())+d*(v.shiftKey?1:1/30))}};
+}
 $('tReset').onclick=()=>{cut.a=0;cut.b=null;say('');paint()};
 $('off').onchange=()=>jump(pos);
 $('speed').onfocus=()=>oldSpeed=speed();
@@ -474,14 +501,15 @@ $('bend').onchange=()=>jump(pos);
 for(const i of['trim','res'])$(i).onchange=size;
 $('two').addEventListener('input',()=>$('lowOpts').hidden=!$('two').checked);
 function bgChange(){$('frame').classList.toggle('checker',$('bg').value==='clear')}
-for(const i of['bg','c1','two','c2','split','c3','win','dim','lines','light','klen','piano','guides','lo','hi'])$(i).addEventListener('input',()=>{
+for(const i of['bg','c1','two','c2','split','c3','win','dim','lines','light','klen','piano','ends','guides','lo','hi'])$(i).addEventListener('input',()=>{
   if(+$('hi').value-+$('lo').value<12){if(i==='lo')$('lo').value=Math.min(+$('lo').value,96);const o=[...$('hi').options].find(o=>+o.value>=+$('lo').value+12);$('hi').value=o.value}
   bgChange();paint()});
 for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){
-  const set=(x,y)=>{p.x=clamp(x,0,1);p.y=clamp(y,0,1);if(B.x-A.x<.1)p===A?A.x=B.x-.1:B.x=A.x+.1;paint()};
-  e.onpointerdown=v=>e.setPointerCapture(v.pointerId);
+  const settle=()=>{const G=geo(cv.width,cv.height);for(const q of[A,B]){q.x+=G.dx/cv.width;q.y+=G.dy/cv.height}};
+  const set=(x,y)=>{p.x=clamp(x,0,1);p.y=clamp(y,0,1);if(B.x-A.x<.1)p===A?A.x=B.x-.1:B.x=A.x+.1;for(let i=0;i<4;i++)p.y+=geo(cv.width,cv.height).dy/cv.height;paint()};
+  e.onpointerdown=v=>{settle();e.setPointerCapture(v.pointerId)};
   e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=$('frame').getBoundingClientRect();set((v.clientX-r.left)/r.width,(v.clientY-r.top)/r.height)};
-  e.onkeydown=v=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[v.key];if(d){v.preventDefault();v.stopPropagation();set(p.x+d[0]*.001,p.y+d[1]*.001)}};
+  e.onkeydown=v=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[v.key];if(d){v.preventDefault();v.stopPropagation();settle();set(p.x+d[0]*.001,p.y+d[1]*.001)}};
 }
 for(const[id,sel]of[['gL','lo'],['gH','hi']]){
   const e=$(id),o=[...$(sel).options].map(q=>+q.value);let i0,x0,y0; // the white keys

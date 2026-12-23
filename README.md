@@ -33,12 +33,13 @@ Download `index.html` and open it in Chrome or Edge.
 ## Features
 
 - Falling notes over video, a dark background, a green screen or transparency
+- See the lowest and highest note in your MIDI file
 - Virtual piano, or a glow on the real keys in your footage
 - Pitch bends drawn as leaning ribbons, with the target key highlighted
 - Sustain pedal support and a built-in piano sound for playback without a video
 - One note color, or a second color for the low keys, with a split point you can drag along the keyboard
 - Loop playback, of the whole video or just the trimmed part
-- Trim the start and end; your original file is not changed
+- Trim the start and end by dragging; your original file is not changed
 - Automatic trimming of black bars
 - Export up to 4K when the video's resolution allows it
 
