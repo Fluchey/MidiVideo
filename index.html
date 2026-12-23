@@ -415,6 +415,13 @@ async function open(f){if(!f||exporting)return;say('');try{if(/\.midi?$/i.test(f
 for(const t of['Video','Midi']){$('b'+t).onclick=()=>$('f'+t).click();$('f'+t).onchange=e=>{open(e.target.files[0]);e.target.value=''}}
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',async e=>{e.preventDefault();for(const f of[...e.dataTransfer.files])await open(f)});
 
+/* ---------- Visitor statistics: only on the published page, never in downloaded copies. No file names or content are sent. ---------- */
+if(location.hostname==='fluchey.github.io'){
+  const s=document.createElement('script');s.async=true;s.src='https://gc.zgo.at/count.v5.js';s.crossOrigin='anonymous';
+  s.integrity='sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ';s.dataset.goatcounter='https://fluchey.goatcounter.com/count';document.head.append(s);
+}
+const countEvent=(path,title)=>window.goatcounter?.count?.({path,title,event:true});
+
 /* ---------- Export ---------- */
 async function warmUp(opt,active){ // the first recording in a session can lose seconds of picture while the video encoder starts, so make a throwaway one first
   const st=cv.captureStream(60),r=new MediaRecorder(st,opt);let ready=false;const t=performance.now();
@@ -433,7 +440,7 @@ async function startExport(){
   exporting={r,ok:false};r.ondataavailable=e=>e.data.size&&parts.push(e.data);
   r.onerror=()=>{say('Export failed.');finish(false)};
   r.onstop=()=>{const ok=exporting.ok;st.getVideoTracks()[0].stop();exporting=null;lock(false);
-    if(ok){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type}));a.download=(hasVideo?videoName.replace(/\.\w+$/,''):name)+'-overlay.'+(type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saved '+a.download+' to your downloads folder.')}paint()};
+    if(ok){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(parts,{type}));a.download=(hasVideo?videoName.replace(/\.\w+$/,''):name)+'-overlay.'+(type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saved '+a.download+' to your downloads folder.');countEvent('export-finished','Export finished')}paint()};
   const mine=exporting;lock(true);say('Preparing export…');await seek(from());
   await warmUp({mimeType:type.replace(/,.*/,''),videoBitsPerSecond:18e6},()=>exporting===mine);if(exporting!==mine)return;say('Exporting…');
   r.start(1000);await play();if(!playing&&exporting)finish(false);

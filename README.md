@@ -60,6 +60,12 @@ Download `index.html` and open it in Chrome or Edge.
 - Exports are MP4 where the browser supports it, otherwise WebM. Transparent exports are always WebM.
 - Some browsers and computers cannot play HEVC (H.265) video, the iPhone default. If yours cannot, the page detects it and gives you a ready-made [ffmpeg](https://ffmpeg.org) command to convert the file. [HandBrake](https://handbrake.fr) works too.
 
+## Privacy
+
+Your videos and MIDI files are processed in your browser and are never uploaded.
+
+The published page uses [GoatCounter](https://www.goatcounter.com/help/privacy) to count visits and finished exports, without cookies. File names and content are never sent. Copies you download and open yourself send nothing.
+
 ## License
 
 [MIT](LICENSE)
