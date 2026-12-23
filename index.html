@@ -211,7 +211,8 @@ const cut={a:0,b:null}; // trim marks in video time; marks that no longer fit th
 const from=()=>cut.a<total()-.1?cut.a:0,to=()=>cut.b!==null&&cut.b>from()+.1&&cut.b<total()?cut.b:total();
 let ac,out,rec,dest,vsrc,verb,t0=0,p0=0,nextI=0,timer,voices=new Set();
 function audio(){
-  if(ac)return;ac=new AudioContext();out=ac.createGain();rec=ac.createMediaStreamDestination();
+  if(ac)return;ac=new AudioContext({sampleRate:48000}); // same rate as decoded audio files, so they are never resampled on the fly
+  out=ac.createGain();rec=ac.createMediaStreamDestination();
   const c=ac.createDynamicsCompressor();c.connect(ac.destination);c.connect(rec);out.connect(c);
   dest=ac.createGain();dest.connect(ac.destination);dest.connect(rec);
   vsrc=ac.createMediaElementSource(vid);vsrc.connect(dest);
@@ -578,7 +579,7 @@ async function startExport(){
   const type=(clear?['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus']:['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4;codecs=avc1.640033,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4']).find(t=>MediaRecorder.isTypeSupported(t));
   if(!type)return say('This browser cannot export video. Use Chrome or Edge.');
   const st=new MediaStream([...cv.captureStream(60).getVideoTracks(),...rec.stream.getAudioTracks()]);
-  const r=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:18e6}),parts=[];
+  const r=new MediaRecorder(st,{mimeType:type,videoBitsPerSecond:18e6,audioBitsPerSecond:320e3}),parts=[];
   exporting={r,ok:false};r.ondataavailable=e=>e.data.size&&parts.push(e.data);
   r.onerror=()=>{say('Export failed.');finish(false)};
   r.onstop=()=>{const ok=exporting.ok;st.getVideoTracks()[0].stop();exporting=null;lock(false);
