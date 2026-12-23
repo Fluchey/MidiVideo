@@ -11,6 +11,8 @@ body{margin:0;height:100vh;display:grid;grid-template:1fr auto/1fr 310px;backgro
 #frame canvas{position:absolute;inset:0;width:100%;height:100%}
 #guide{pointer-events:none}
 .handle{position:absolute;width:26px;height:26px;margin:-13px;padding:0;border-radius:50%;border:2px solid #fff;background:#f6a45c99;cursor:grab;touch-action:none}
+.grip{position:absolute;width:58px;height:24px;margin:-12px -29px;padding:0;border-radius:12px;border-color:var(--mute);font-size:12px;line-height:1;white-space:nowrap;cursor:ew-resize;touch-action:none}
+#hS{width:36px;height:32px;margin:-16px -18px;border:0;border-radius:6px;background:none;cursor:ew-resize}#hS:hover{background:#ffffff26}
 aside{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow:auto}
 section{padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 section:last-child{border:0}
@@ -38,7 +40,9 @@ input[type=number]{width:96px}
 </style></head><body>
 <div id="area"><div id="frame"><canvas id="cv"></canvas><canvas id="guide"></canvas>
 <button class="handle" id="hA" aria-label="Left edge of keyboard, arrow keys move it"></button>
-<button class="handle" id="hB" aria-label="Right edge of keyboard, arrow keys move it"></button></div></div>
+<button class="handle" id="hB" aria-label="Right edge of keyboard, arrow keys move it"></button>
+<button class="handle" id="hS" aria-label="Color split, arrow keys move it" title="Drag to move the color split" hidden></button>
+<button class="grip" id="gL" title="Drag to change the lowest key"></button><button class="grip" id="gH" title="Drag to change the highest key"></button></div></div>
 <div id="bar"><button id="play" class="main">Play</button><button id="repeat" aria-pressed="false" title="Repeat until you pause. Shortcut: L.">Loop</button><div id="track"><input id="seek" type="range" min="0" step="0.01" value="0" aria-label="Position"><div id="kept" hidden></div></div><span id="time"></span></div>
 <aside>
 <section><h2>1. Files</h2>
@@ -53,7 +57,7 @@ input[type=number]{width:96px}
 <label>Trim black bars<input type="checkbox" id="trim" checked></label>
 <label>Export size<select id="res"><option value="1080">Full HD</option><option value="2160">Up to 4K</option></select></label><p id="fmt"></p></section>
 <section><h2>2. Line up with the keys</h2>
-<p>Drag the two round handles to the left and right ends of the keyboard, along the back edge of the keys, where the notes should land.</p>
+<p>Drag the two round handles to the left and right ends of the keyboard, along the back edge of the keys, where the notes should land. Drag the key names below the keyboard to show more or fewer keys.</p>
 <label>Lowest key in view<select id="lo"></select></label><label>Highest key in view<select id="hi"></select></label>
 <div class="row"><label for="piano">Draw virtual piano</label><button class="info" id="bInfo" aria-label="About the virtual piano" aria-expanded="false" aria-controls="pInfo">i</button><input type="checkbox" id="piano" checked></div>
 <p id="pInfo" hidden>Draws a keyboard for the notes to land on. Use it when no real keyboard is visible: without a video, or on a dark, green or transparent background. Turn it off when your real keys are in view, because it covers them. “Light up pressed keys” then makes the real keys glow. Opening a video turns it off for you.</p>
@@ -71,7 +75,9 @@ input[type=number]{width:96px}
 <section><h2>4. Look</h2>
 <label>Background<select id="bg"><option value="video">Video</option><option value="dark">Dark</option><option value="green">Green screen</option><option value="clear">Transparent</option></select></label>
 <label>Note color<input type="color" id="c1" value="#f6a45c"></label>
-<label>Color below middle C<input type="color" id="c2" value="#6fd0c4"></label>
+<label>Different color for low keys<input type="checkbox" id="two"></label>
+<div id="lowOpts" hidden><label>Low key color<input type="color" id="c2" value="#6fd0c4"></label>
+<label>Low keys are below<select id="split"></select></label></div>
 <label>Vertical octave lines<input type="checkbox" id="lines" checked></label>
 <label>Bend target color<input type="color" id="c3" value="#e0409a"></label>
 <label>Pitch bend range (semitones)<input type="number" id="bend" min="0" max="24" step="1" value="2"></label>
@@ -242,12 +248,12 @@ function render(){
   const G=geo(w,h),{k,w:ww,lo,hi}=keysFor(G.L),S=h/720,far=w+h;
   g.translate(G.ax,G.ay);g.rotate(G.r);
   if(bg==='video'&&hasVideo){g.fillStyle=`rgba(6,14,18,${$('dim').value})`;g.fillRect(-far,-far,2*far,far)}
-  const pps=Math.max(G.ay,h*.3)/win,cols=[hex($('c1').value),hex($('c2').value)],act={},lit={},goal={},c3=hex($('c3').value),soft=bg!=='green';
+  const pps=Math.max(G.ay,h*.3)/win,cols=[hex($('c1').value),hex($($('two').checked?'c2':'c1').value)],split=+$('split').value,act={},lit={},goal={},c3=hex($('c3').value),soft=bg!=='green';
   g.save();g.beginPath();g.rect(-far,-far,2*far,far);g.clip();
   if($('lines').checked&&bg!=='green'&&bg!=='clear'){g.fillStyle='rgba(255,255,255,.1)';for(let m=lo;m<=hi;m++)if(m%12===0)g.fillRect(k[m].x,-far,S,far)}
   for(const n of song.notes){
     if(n.s>T+win*2)break;const q=k[n.m];if(!q||T>n.e+.7)continue;
-    const c=cols[n.m<60?1:0],on=T>=n.s&&T<n.e,top=-(n.e-T)*pps,bot=-(n.s-T)*pps;
+    const c=cols[n.m<split?1:0],on=T>=n.s&&T<n.e,top=-(n.e-T)*pps,bot=-(n.s-T)*pps;
     if(on)act[n.m]=c;
     if(on&&n.bent){
       let i=n.b.length-1;while(i&&n.b[i][0]>T)i--;
@@ -319,13 +325,27 @@ function paint(){
   $('seek').max=total();$('seek').value=pos;$('time').textContent=fmt(pos)+' / '+fmt(total());
   const N=total(),a=from(),b=to(),on=a>0||b<N,at=t=>`calc(8px + (100% - 16px) * ${t/N})`;$('kept').hidden=!on;$('kept').style.left=at(a);$('kept').style.width=`calc((100% - 16px) * ${(b-a)/N})`;
   $('tInfo').textContent=on?`Keeping ${fmt(a)} to ${fmt(b)}, ${(b-a).toFixed(2)} s in total.`:'Using the full length.';
-  const show=$('guides').checked&&!exporting;$('hA').hidden=$('hB').hidden=!show;
+  const show=$('guides').checked&&!exporting;$('hA').hidden=$('hB').hidden=!show;$('hS').hidden=true;$('gL').hidden=$('gH').hidden=!show;
   gc.width=gc.clientWidth;gc.height=gc.clientHeight;if(!show)return;
   const w=gc.width,h=gc.height;for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){e.style.left=p.x*100+'%';e.style.top=p.y*100+'%'}
   const G=geo(w,h),{k,w:kw}=keysFor(G.L),KH=kw*$('klen').value;gg.translate(G.ax,G.ay);gg.rotate(G.r);
   gg.fillStyle='#fff';gg.fillRect(0,-1,G.L,2);
   if(!$('piano').checked)for(const m in k){const q=k[m];if(q.b){gg.fillStyle='#f6a45c88';gg.fillRect(q.x,0,q.w,KH*.63)}else{gg.fillStyle='#ffffffaa';gg.fillRect(q.x,0,1,KH);if(m%12===0){gg.font='11px Segoe UI';gg.fillText('C'+(m/12-1),q.x+2,KH+12)}}}
+  const front=$('piano').checked?Math.min(kw*5.6,h*.32):KH;
+  for(const[id,sel,X]of[['gL','lo',29],['gH','hi',G.L-29]]){ // key names under both ends of the keyboard
+    const e=$(id),c=Math.cos(G.r),n=Math.sin(G.r),Y=front+20,t='◂ '+$(sel).selectedOptions[0].text+' ▸';
+    if(e.textContent!==t){e.textContent=t;e.setAttribute('aria-label',(sel==='lo'?'Lowest':'Highest')+' key in view, '+$(sel).selectedOptions[0].text+', arrow keys change it')}
+    e.style.left=clamp(G.ax+X*c-Y*n,29,w-29)+'px';e.style.top=clamp(G.ay+X*n+Y*c,12,h-12)+'px'}
+  const m=+$('split').value,q=k[m];
+  if($('two').checked&&q){ // color split: follow the key edges, so black keys fall on the correct side
+    const H=front,top=splitX(k,m),low=q.b?k[m+1].x:q.x;
+    gg.beginPath();gg.moveTo(top,-12);gg.lineTo(top,H*.63);gg.lineTo(low,H*.63);gg.lineTo(low,H+5);
+    gg.lineJoin='round';gg.strokeStyle='#0b0f11';gg.lineWidth=6;gg.stroke();gg.strokeStyle=$('c2').value;gg.lineWidth=3;gg.stroke();
+    gg.beginPath();gg.moveTo(top+1.5,-24);gg.lineTo(top+1.5,-10);gg.lineTo(top-13,-17);gg.closePath();gg.lineWidth=3;gg.strokeStyle='#0b0f11';gg.stroke();gg.fillStyle=$('c2').value;gg.fill(); // arrow points to the low side
+    const X=top-5,Y=-17,c=Math.cos(G.r),n=Math.sin(G.r),e=$('hS');e.hidden=false;e.style.left=G.ax+X*c-Y*n+'px';e.style.top=G.ay+X*n+Y*c+'px';
+  }
 }
+const splitX=(k,m)=>k[m].b?k[m].x:k[m-1]?.b?k[m-1].x+k[m-1].w:k[m].x; // where key m starts, along the back edge
 const crop=()=>$('trim').checked?bars:{x:0,y:0,w:1,h:1};
 async function findBars(){ // compare three moments, so one dark shot is not mistaken for bars
   const W=1000,H=Math.round(W*vid.videoHeight/vid.videoWidth),c=new OffscreenCanvas(W,H).getContext('2d',{willReadFrequently:true});
@@ -350,6 +370,7 @@ function size(){
 
 /* ---------- Files ---------- */
 for(const s of['lo','hi'])for(let m=21;m<=108;m++)if(!isB(m))$(s).add(new Option(NN[m%12]+(Math.floor(m/12)-1),m));
+for(let m=22;m<=108;m++)$('split').add(new Option(NN[m%12]+(Math.floor(m/12)-1)+(m===60?' (middle C)':''),m,m===60,m===60));
 function range(lo,hi){$('lo').value=lo;$('hi').value=hi}
 function fit(){let lo=Math.floor((song.lo-2)/12)*12,hi=Math.ceil((song.hi+2)/12)*12;while(hi-lo<48){if(hi<=84)hi+=12;else lo-=12}range(clamp(lo,21,96),clamp(hi,33,108))}
 function setMidi(buf,nm){
@@ -444,8 +465,9 @@ $('speed').onfocus=()=>oldSpeed=speed();
 $('speed').onchange=()=>{if(synced)$('off').value=(off()+song.first/oldSpeed-song.first/speed()).toFixed(3);oldSpeed=speed();jump(pos)}; // keep a synced first note in place
 $('bend').onchange=()=>jump(pos);
 for(const i of['trim','res'])$(i).onchange=size;
+$('two').addEventListener('input',()=>$('lowOpts').hidden=!$('two').checked);
 function bgChange(){$('frame').classList.toggle('checker',$('bg').value==='clear')}
-for(const i of['bg','c1','c2','c3','win','dim','lines','light','klen','piano','guides','lo','hi'])$(i).addEventListener('input',()=>{
+for(const i of['bg','c1','two','c2','split','c3','win','dim','lines','light','klen','piano','guides','lo','hi'])$(i).addEventListener('input',()=>{
   if(+$('hi').value-+$('lo').value<12){if(i==='lo')$('lo').value=Math.min(+$('lo').value,96);const o=[...$('hi').options].find(o=>+o.value>=+$('lo').value+12);$('hi').value=o.value}
   bgChange();paint()});
 for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){
@@ -453,6 +475,22 @@ for(const[e,p]of[[$('hA'),A],[$('hB'),B]]){
   e.onpointerdown=v=>e.setPointerCapture(v.pointerId);
   e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=$('frame').getBoundingClientRect();set((v.clientX-r.left)/r.width,(v.clientY-r.top)/r.height)};
   e.onkeydown=v=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[v.key];if(d){v.preventDefault();v.stopPropagation();set(p.x+d[0]*.001,p.y+d[1]*.001)}};
+}
+for(const[id,sel]of[['gL','lo'],['gH','hi']]){
+  const e=$(id),o=[...$(sel).options].map(q=>+q.value);let i0,x0,y0; // the white keys
+  const set=i=>{const a=+$('lo').value,b=+$('hi').value,ok=sel==='lo'?o.filter(m=>m<=b-12):o.filter(m=>m>=a+12);$(sel).value=clamp(o[clamp(i,0,o.length-1)],ok[0],ok.at(-1));paint()},at=()=>o.indexOf(+$(sel).value);
+  e.onpointerdown=v=>{e.setPointerCapture(v.pointerId);i0=at();x0=v.clientX;y0=v.clientY};
+  e.onpointermove=v=>{if(!e.hasPointerCapture(v.pointerId))return;const r=(B.y-A.y)*$('frame').offsetHeight,a=Math.atan2(r,(B.x-A.x)*$('frame').offsetWidth);
+    set(i0+Math.round(((v.clientX-x0)*Math.cos(a)+(v.clientY-y0)*Math.sin(a))/8))}; // 8 pixels per white key
+  e.onkeydown=v=>{const d={ArrowLeft:-1,ArrowRight:1}[v.key];if(d){v.preventDefault();v.stopPropagation();set(at()+d)}};
+}
+{const e=$('hS'),set=m=>{$('split').value=clamp(m,22,108);paint()};
+  e.onpointerdown=v=>e.setPointerCapture(v.pointerId);
+  e.onpointermove=v=>{ // snap to the nearest gap between keys, also when the keyboard is tilted
+    if(!e.hasPointerCapture(v.pointerId))return;const f=$('frame').getBoundingClientRect(),G=geo(f.width,f.height),{k,lo,hi}=keysFor(G.L);
+    const x=(v.clientX-f.left-G.ax)*Math.cos(G.r)+(v.clientY-f.top-G.ay)*Math.sin(G.r)+5;let b=Math.max(22,lo);
+    for(let m=b;m<=hi;m++)if(Math.abs(splitX(k,m)-x)<Math.abs(splitX(k,b)-x))b=m;set(b)};
+  e.onkeydown=v=>{const d={ArrowLeft:-1,ArrowRight:1}[v.key];if(d){v.preventDefault();v.stopPropagation();const{lo,hi}=keysFor(1);set(clamp(+$('split').value+d,lo,hi))}};
 }
 addEventListener('click',e=>{if(e.detail&&e.target.tagName==='BUTTON')e.target.blur()});
 addEventListener('keydown',e=>{

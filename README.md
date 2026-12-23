@@ -23,7 +23,7 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 Download `index.html` and open it in Chrome or Edge.
 
 1. **Open your files.** Choose a `.mid` file and, if you like, a video of the performance. You can also drag and drop them.
-2. **Line up the keys.** Drag the two round handles to the ends of the keyboard in the video, then set the lowest and highest key in view.
+2. **Line up the keys.** Drag the two round handles to the ends of the keyboard in the video, then drag the key names below it to set the lowest and highest key in view.
 3. **Sync.** Pause the video when you strike the first note and press **First note is here**. Do the same for the last note to correct the tempo.
 4. **Adjust the look.** Set the colors, background, pitch bend range and note speed.
 5. **Export.** Exporting runs in real time, so keep the tab visible until it finishes.
@@ -34,6 +34,7 @@ Download `index.html` and open it in Chrome or Edge.
 - Virtual piano, or a glow on the real keys in your footage
 - Pitch bends drawn as leaning ribbons, with the target key highlighted
 - Sustain pedal support and a built-in piano sound for playback without a video
+- One note color, or a second color for the low keys, with a split point you can drag along the keyboard
 - Loop playback, of the whole video or just the trimmed part
 - Trim the start and end; your original file is not changed
 - Automatic trimming of black bars
