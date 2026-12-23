@@ -2,6 +2,8 @@
 
 Turn a MIDI recording into a falling-notes video, on its own or laid over footage of you playing. It is one HTML file that runs in your browser: nothing to install, and your files never leave your computer.
 
+**[Open the app](https://fluchey.github.io/MidiVideo/)**
+
 **Works best in Chrome or Edge on a computer.** Other browsers may not support every feature, especially video export.
 
 ![Animated demo: colored notes fall onto a virtual piano, and the keys light up as they land](images/demo.gif)
@@ -22,7 +24,7 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 
 ## Usage
 
-Download `index.html` and open it in Chrome or Edge.
+[Open the app](https://fluchey.github.io/MidiVideo/) in Chrome or Edge, or download `index.html` and open it to work offline.
 
 1. **Open your files.** Choose a `.mid` file and, if you like, a video of the performance. You can also drag and drop them.
 2. **Line up the keys.** Drag the two round handles to the ends of the keyboard in the video, then drag the key names below it to set the lowest and highest key in view.
