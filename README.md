@@ -59,3 +59,7 @@ Download `index.html` and open it in Chrome or Edge.
 - MIDI channel 10 (drums) is ignored.
 - Exports are MP4 where the browser supports it, otherwise WebM. Transparent exports are always WebM.
 - Some browsers and computers cannot play HEVC (H.265) video, the iPhone default. If yours cannot, the page detects it and gives you a ready-made [ffmpeg](https://ffmpeg.org) command to convert the file. [HandBrake](https://handbrake.fr) works too.
+
+## License
+
+[MIT](LICENSE)
