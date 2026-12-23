@@ -2,6 +2,8 @@
 
 Turn a MIDI recording into a falling-notes video, on its own or laid over footage of you playing. It is one HTML file that runs in your browser: nothing to install, and your files never leave your computer.
 
+**Works best in Chrome or Edge on a computer.** Other browsers may not support every feature, especially video export.
+
 ![Animated demo: colored notes fall onto a virtual piano, and the keys light up as they land](images/demo.gif)
 
 ## Screenshots
