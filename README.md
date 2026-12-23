@@ -40,6 +40,7 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 - Pitch bends drawn as leaning ribbons, with the target key highlighted
 - Sustain pedal support and a built-in piano sound for playback without a video
 - One note color, or a second color for the low keys, with a split point you can drag along the keyboard
+- Replace the video's sound with a separate audio recording, synced automatically or by hand
 - Loop playback, of the whole video or just the trimmed part
 - Trim the start and end by dragging; your original file is not changed
 - Automatic trimming of black bars
@@ -57,7 +58,8 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 
 ## Good to know
 
-- With a video loaded, you hear the video's own sound instead of the built-in piano.
+- With a video loaded, you hear the video's own sound instead of the built-in piano. To use a better recording, open it under **Sound**.
+- Automatic audio sync compares the two recordings, so the video needs sound from the same performance. If it finds no clear match, line them up by hand with the waveform.
 - If the MIDI file has no tempo, enter the BPM yourself in step 3.
 - MIDI channel 10 (drums) is ignored.
 - Exports are MP4 where the browser supports it, otherwise WebM. Transparent exports are always WebM.
@@ -65,7 +67,7 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 
 ## Privacy
 
-Your videos and MIDI files are processed in your browser and are never uploaded.
+Your videos, audio and MIDI files are processed in your browser and are never uploaded.
 
 The published page uses [GoatCounter](https://www.goatcounter.com/help/privacy) to count visits and finished exports, without cookies. File names and content are never sent. Copies you download and open yourself send nothing.
 

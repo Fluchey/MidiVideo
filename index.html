@@ -38,6 +38,10 @@ input[type=number]{width:96px}
 #hevc{border:1px solid var(--acc);border-radius:6px;padding:8px 10px;margin:8px 0}#hevc p:first-child{margin-top:0;color:var(--ink)}
 #cmd{display:block;padding:8px;border-radius:6px;background:var(--bg);font:12px/1.5 Consolas,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
 #msg{color:var(--acc);min-height:1.4em}
+h3{font-size:14px;margin:14px 0 4px}
+#wave{display:block;width:100%;height:72px;margin:8px 0;border:1px solid var(--line);border-radius:6px;cursor:ew-resize;touch-action:pan-y}
+#aPos{display:block;width:100%;margin:0}.pair,.nudge{display:flex;align-items:center;gap:8px;margin:8px 0}.pair span{font-variant-numeric:tabular-nums}
+.nudge{gap:4px;font-size:13px}.nudge button{flex:1;padding:6px 0;min-width:0;font-size:13px}
 /* phones and upright tablets: preview and controls on top, settings scroll below */
 .step{display:none;min-width:44px;font-size:17px;line-height:1}
 @media (max-width:700px),(orientation:portrait) and (max-width:1100px){
@@ -71,6 +75,22 @@ input[type=checkbox]{width:22px;height:22px}input[type=range]{height:28px}
 <p>For future iPhone videos: Settings &gt; Camera &gt; Formats &gt; Most Compatible.</p></div>
 <button class="wide" id="bMidi">Open MIDI file</button><p id="nMidi">No MIDI file yet.<span class="mouse"> You can also drop files here.</span></p>
 <input type="file" id="fVideo" accept="video/*" hidden><input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi,audio/mid" hidden></section>
+<section><h2>Sound</h2>
+<label>Original sound<input type="checkbox" id="orig" checked></label>
+<p>The sound in your video, or the built-in piano when there is no video.</p>
+<button class="wide" id="bAudio">Open separate audio file</button><p id="nAudio">Optional: replace the sound with a better recording of the same performance.</p>
+<input type="file" id="fAudio" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac" hidden>
+<div id="aOpts" hidden><button class="wide" id="aSync">Sync to the video's sound</button>
+<h3>Sync by hand</h3>
+<p>1. Move the video to a moment you can recognize, such as the first note.<br>2. Find the same moment in the audio: drag the waveform until the note starts at the line.<br>3. Line them up, then fine-tune while playing.</p>
+<canvas id="wave" aria-hidden="true"></canvas>
+<input type="range" id="aPos" min="0" step="0.005" value="0" aria-label="Position in the audio file">
+<div class="pair"><button id="aPlay">Listen</button><span id="aTime">0:00.00</span></div>
+<button class="wide" id="aMatch">Line up with the current video frame</button>
+<div class="nudge" role="group" aria-label="Move the audio"><span>Earlier</span><button data-n="-0.1">−0.1</button><button data-n="-0.01">−0.01</button><button data-n="0.01">+0.01</button><button data-n="0.1">+0.1</button><span>Later</span></div>
+<label>Audio starts at (s)<input type="number" id="aoff" step="0.01" value="0"></label>
+<p>Below zero means the audio recording started before the video.</p>
+<button class="wide" id="aDrop">Remove audio file</button></div></section>
 <section><h2>Video format</h2>
 <label>Trim black bars<input type="checkbox" id="trim" checked></label>
 <label>Export size<select id="res"><option value="1080">Full HD</option><option value="2160">Up to 4K</option></select></label><p id="fmt"></p></section>
@@ -171,7 +191,22 @@ function parseMidi(buf){
 /* ---------- Timeline: T is video time, midi time = (T-offset)*speed ---------- */
 const off=()=>+$('off').value||0,speed=()=>clamp((+$('speed').value||song.bpm)/song.bpm,.1,4);
 const midiT=T=>(T-off())*speed();
-const total=()=>hasVideo?vid.duration:Math.max(1,off()+song.end/speed()+2);
+const total=()=>hasVideo?vid.duration:Math.max(1,off()+song.end/speed()+2,ext?aOff()+ext.buf.duration:0);
+/* Separate audio file: it runs on the audio clock, and the video is nudged to follow it */
+let ext=null,extSrc=null,extGain,extT=0,extAt=0,videoFile=null;
+const aOff=()=>+$('aoff').value||0;
+const heard=()=>extT+ac.currentTime-extAt-(exporting?0:ac.outputLatency||0);
+function mixer(){if(ac)dest.gain.value=out.gain.value=$('orig').checked?1:0}
+function startExt(T,when){
+  stopExt();if(!ext)return;const s=extSrc=ac.createBufferSource(),a=T-aOff();s.buffer=ext.buf;s.connect(extGain);extT=T;extAt=when;
+  if(a<ext.buf.duration)s.start(when+Math.max(0,-a),Math.max(0,a));
+}
+function stopExt(){if(extSrc){try{extSrc.stop()}catch{}extSrc.disconnect();extSrc=null}vid.playbackRate=1}
+function follow(){ // small speed changes keep the picture within a few milliseconds of the audio
+  if(!extSrc||!hasVideo)return;const d=vid.currentTime-heard();
+  if(Math.abs(d)>.4)return startExt(vid.currentTime,ac.currentTime);
+  const v=Math.abs(d)<.008?1:Math.round(clamp(1-d*2,.85,1.15)*100)/100;if(vid.playbackRate!==v)vid.playbackRate=v;
+}
 const cut={a:0,b:null}; // trim marks in video time; marks that no longer fit the material are ignored
 const from=()=>cut.a<total()-.1?cut.a:0,to=()=>cut.b!==null&&cut.b>from()+.1&&cut.b<total()?cut.b:total();
 let ac,out,rec,dest,vsrc,verb,t0=0,p0=0,nextI=0,timer,voices=new Set();
@@ -180,6 +215,7 @@ function audio(){
   const c=ac.createDynamicsCompressor();c.connect(ac.destination);c.connect(rec);out.connect(c);
   dest=ac.createGain();dest.connect(ac.destination);dest.connect(rec);
   vsrc=ac.createMediaElementSource(vid);vsrc.connect(dest);
+  extGain=ac.createGain();extGain.connect(ac.destination);extGain.connect(rec);mixer();
   const ir=ac.createBuffer(2,ac.sampleRate*1.6,ac.sampleRate);
   for(let k=0;k<2;k++){const x=ir.getChannelData(k);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*Math.exp(-i/ac.sampleRate*4)}
   verb=ac.createConvolver();verb.buffer=ir;const w=ac.createGain();w.gain.value=.12;verb.connect(w);w.connect(out);
@@ -220,19 +256,20 @@ function schedule(){
 function now(){return !playing?pos:hasVideo?vid.currentTime:Math.max(p0,p0+ac.currentTime-t0-(exporting?0:ac.outputLatency||0))}
 let token=0,repeat=false;
 async function play(){
+  hush();
   if(!hasVideo&&noMidi())return;
   const my=++token;audio();await ac.resume();if(my!==token)return;
   if(pos<from()-.01||pos>=to()-.05){await seek(from());if(my!==token)return}
-  if(hasVideo){try{await vid.play()}catch{return say('The video could not start.')}if(my!==token)return vid.pause()}
+  if(hasVideo){try{await vid.play()}catch{return say('The video could not start.')}if(my!==token)return vid.pause();startExt(vid.currentTime,ac.currentTime)}
   else{
     p0=pos;t0=ac.currentTime+.08;const m=midiT(pos);nextI=song.notes.findIndex(n=>n.s>=m);if(nextI<0)nextI=song.notes.length;
     for(let i=0;i<nextI;i++){const n=song.notes[i];if(n.r>m+.03)voice(n,t0,(m-n.s)/speed())}
-    schedule();timer=setInterval(schedule,40);
+    schedule();timer=setInterval(schedule,40);startExt(pos,t0);
   }
   playing=true;$('play').textContent='Pause';requestAnimationFrame(loop);
 }
 function pause(){
-  token++;if(!playing)return;pos=now();playing=false;clearInterval(timer);vid.pause();if(hasVideo)pos=vid.currentTime;
+  token++;if(!playing)return;pos=now();playing=false;clearInterval(timer);vid.pause();stopExt();if(hasVideo)pos=vid.currentTime;
   for(const o of voices){o.v.gain.cancelScheduledValues(0);o.v.gain.setTargetAtTime(0,ac.currentTime,.03);try{o.s.stop(ac.currentTime+.2)}catch{}}
   voices.clear();$('play').textContent='Play';paint();
 }
@@ -243,7 +280,7 @@ function seek(T){
 }
 async function jump(T){const w=playing;pause();await seek(T);if(w)play()}
 function loop(){
-  if(!playing)return;pos=now();
+  if(!playing)return;follow();pos=now();
   if(pos>=to()-.02||(hasVideo&&vid.ended)){pause();if(exporting)finish(true);else if(repeat)play();return}
   paint();requestAnimationFrame(loop);
 }
@@ -405,6 +442,73 @@ function size(){
   f.width=W*s+'px';f.height=H*s+'px';f.left=(a.clientWidth-W*s)/2+'px';f.top=(a.clientHeight-H*s)/2+'px';paint();
 }
 
+/* ---------- Separate audio: find where it fits by comparing note attacks in both recordings ---------- */
+function fft(re,im){
+  const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+  for(let m=2;m<=n;m<<=1){const h=m>>1,c=new Float64Array(h),s=new Float64Array(h);for(let k=0;k<h;k++){c[k]=Math.cos(2*Math.PI*k/m);s[k]=-Math.sin(2*Math.PI*k/m)}
+    for(let i=0;i<n;i+=m)for(let k=0;k<h;k++){const a=i+k,b=a+h,x=re[b]*c[k]-im[b]*s[k],y=re[b]*s[k]+im[b]*c[k];re[b]=re[a]-x;im[b]=im[a]-y;re[a]+=x;im[a]+=y}}
+}
+let syncId=0; // a change by hand cancels a comparison that is still running
+const HOP=40,RATE=8000; // 5 ms steps
+async function attacks(blob){ // how suddenly the sound gets louder, over time
+  const b=await new OfflineAudioContext(1,1,RATE).decodeAudioData(await blob.arrayBuffer()),n=Math.floor(b.length/HOP)-1,L=new Float64Array(Math.max(0,n));
+  let top=0;for(let c=0;c<b.numberOfChannels;c++){const x=b.getChannelData(c);for(let i=0;i<n;i++){let e=0;for(let k=i*HOP;k<(i+2)*HOP;k++)e+=x[k]*x[k];L[i]+=e;top=Math.max(top,L[i])}}
+  if(!top)throw Error('silent');
+  for(let i=0;i<n;i++)L[i]=Math.log(L[i]/top+1e-4);
+  const o=new Float64Array(n);let avg=0;for(let i=3;i<n;i++){o[i]=Math.max(0,L[i]-L[i-3]);avg+=o[i]/n}
+  return o.map(v=>v-avg);
+}
+function bestLag(a,b){ // seconds into a at which b starts, and how clearly that beats every other position
+  let N=1;while(N<a.length+b.length)N*=2;const ar=new Float64Array(N),ai=new Float64Array(N),br=new Float64Array(N),bi=new Float64Array(N);ar.set(a);br.set(b);fft(ar,ai);fft(br,bi);
+  for(let i=0;i<N;i++){const x=ar[i]*br[i]+ai[i]*bi[i],y=ai[i]*br[i]-ar[i]*bi[i];ar[i]=x;ai[i]=-y}fft(ar,ai);
+  const at=l=>ar[(l+N)%N];let p=0,v=-Infinity,sum=0;const lo=-b.length+1,hi=a.length;for(let l=lo;l<hi;l++){const c=at(l);sum+=c*c;if(c>v){v=c;p=l}}
+  let next=0;for(let l=lo;l<hi;l++)if(Math.abs(l-p)>20)next=Math.max(next,at(l));
+  const y0=at(p-1),y2=at(p+1),f=(y0-y2)/(2*(y0-2*v+y2)||1);
+  return{t:(p+f)*HOP/RATE,z:v/Math.sqrt(sum/(hi-lo)),lead:v/(next||1e-9)};
+}
+async function syncAudio(){
+  const f=videoFile,x=ext;if(!f||!x)return;const id=++syncId;const fail=t=>{if(videoFile===f&&ext===x&&id===syncId)$('nAudio').textContent=x.name+': '+t+' Sync by hand below. Tip: turn on “Original sound” to hear both at once.'};
+  if(f.size>(matchMedia('(pointer:coarse)').matches?4e8:1.5e9))return fail('the video is too large to compare automatically.');
+  $('nAudio').textContent=x.name+': comparing with the video…';$('aSync').disabled=true;
+  try{
+    const[a,b]=await Promise.all([attacks(f),attacks(x.file)]),m=bestLag(a,b);if(videoFile!==f||ext!==x||id!==syncId)return;
+    if(m.z<7||m.lead<1.25)return fail('no clear match with the sound in the video.');
+    $('aoff').value=m.t.toFixed(3);$('nAudio').textContent=x.name+': synced to the video.';await jump(pos);
+  }catch{fail('the sound in the video could not be compared.')}
+  finally{$('aSync').disabled=!!exporting}
+}
+async function setAudio(f){
+  $('nAudio').textContent='Opening '+f.name+'…';let buf;
+  try{buf=await new OfflineAudioContext(2,1,48000).decodeAudioData(await f.arrayBuffer())}catch{$('nAudio').textContent=ext?ext.name:'No audio file.';return say('Your browser cannot open this audio file. Try WAV or MP3.')}
+  pause();hush();ext={buf,name:f.name,file:f,peaks:peaks(buf)};aCur=0;$('aPos').max=buf.duration;$('aoff').value=0;$('orig').checked=false;mixer();$('nAudio').textContent=f.name;audioUi();paint();wave();syncAudio();
+}
+function audioUi(){$('aOpts').hidden=!ext;$('aSync').hidden=$('aMatch').hidden=!videoFile}
+$('aSync').onclick=syncAudio;$('orig').onchange=mixer;
+/* By hand: the line in the middle of the waveform marks the chosen moment in the audio file */
+let aCur=0,aSrc=null,aT0=0;const SPAN=3; // seconds shown
+function peaks(b){const x=b.getChannelData(0),n=Math.round(b.sampleRate/200),o=new Float32Array(Math.ceil(x.length/n));let top=1e-6;for(let i=0;i<x.length;i++){const v=Math.abs(x[i]),k=i/n|0;if(v>o[k]){o[k]=v;if(v>top)top=v}}return o.map(v=>v/top)}
+function wave(){
+  const c=$('wave'),dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;$('aPos').value=aCur;$('aTime').textContent=fmt(aCur);if(!ext||!w)return;
+  c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d'),p=ext.peaks;g.scale(dpr,dpr);g.fillStyle='#6fd3c4';
+  for(let x=0;x<w;x++){const t=aCur+(x/w-.5)*SPAN,a=Math.floor(t*200),b=Math.max(a+1,Math.floor((t+SPAN/w)*200));let v=0;for(let i=Math.max(0,a);i<b&&i<p.length;i++)v=Math.max(v,p[i]);if(t>=0&&t<=ext.buf.duration){const y=Math.max(1,v*(h-8));g.fillRect(x,(h-y)/2,1,y)}}
+  g.fillStyle='#f7a35c';g.fillRect(w/2-1,0,2,h);
+}
+const setCur=t=>{aCur=clamp(t,0,ext.buf.duration);wave()};
+function hush(){if(!aSrc)return;const s=aSrc;aSrc=null;s.onended=null;try{s.stop()}catch{}s.disconnect();$('aPlay').textContent='Listen'}
+async function listen(){
+  if(aSrc)return hush();pause();audio();await ac.resume();if(!ext||aSrc)return;if(aCur>=ext.buf.duration-.02)aCur=0;
+  const s=aSrc=ac.createBufferSource(),from=aCur;s.buffer=ext.buf;s.connect(ac.destination);aT0=ac.currentTime;s.start(0,from);s.onended=hush;$('aPlay').textContent='Stop';
+  const step=()=>{if(aSrc!==s)return;setCur(from+Math.max(0,ac.currentTime-aT0-(ac.outputLatency||0)));requestAnimationFrame(step)};step();
+}
+function place(v){syncId++;$('aoff').value=+v.toFixed(3);$('nAudio').textContent=ext.name+': synced by hand.';return jump(pos)}
+$('aPlay').onclick=listen;$('aPos').oninput=()=>{hush();setCur(+$('aPos').value)};
+$('aMatch').onclick=()=>{hush();pause();place(pos-aCur)};
+document.querySelectorAll('.nudge button').forEach(b=>b.onclick=()=>place(aOff()+ +b.dataset.n));
+$('wave').onpointerdown=e=>{if(!ext||exporting)return;hush();const c=$('wave'),x0=e.clientX,t0=aCur;c.setPointerCapture(e.pointerId);c.onpointermove=m=>setCur(t0-(m.clientX-x0)/c.clientWidth*SPAN);c.onpointerup=c.onpointercancel=()=>c.onpointermove=null};
+addEventListener('resize',wave);
+$('aoff').onchange=()=>place(aOff());
+$('aDrop').onclick=()=>{hush();syncId++;pause();ext=null;$('orig').checked=true;mixer();$('nAudio').textContent='No audio file.';audioUi();pos=clamp(pos,0,total());paint()};
+
 /* ---------- Files ---------- */
 for(const s of['lo','hi'])for(let m=21;m<=108;m++)if(!isB(m))$(s).add(new Option(NN[m%12]+(Math.floor(m/12)-1),m));
 for(let m=22;m<=108;m++)$('split').add(new Option(NN[m%12]+(Math.floor(m/12)-1)+(m===60?' (middle C)':''),m,m===60,m===60));
@@ -432,7 +536,7 @@ function hevcHelp(nm){ // names with characters a shell would interpret are repl
 }
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('cmd').textContent);$('bCopy').textContent='Copied'}catch{getSelection().selectAllChildren($('cmd'));$('bCopy').textContent='Selected. Press Ctrl+C or Cmd+C'}};
 function setVideo(f){
-  cut.a=0;cut.b=null;  $('hevc').hidden=true;pause();const u=URL.createObjectURL(f);hasVideo=false;
+  cut.a=0;cut.b=null;videoFile=null;audioUi();  $('hevc').hidden=true;pause();const u=URL.createObjectURL(f);hasVideo=false;
   vid.onerror=async()=>{
     vid.onloadeddata=null;hasVideo=false;pos=0;$('nVideo').textContent='No video loaded.';size();
     const h=await isHevc(f).catch(()=>false);if(vid.src!==u)return;
@@ -445,12 +549,12 @@ function setVideo(f){
       vid.ondurationchange=null;if(!isFinite(vid.duration))return vid.onerror();
       await new Promise(r=>{vid.onseeked=r;vid.currentTime=0;setTimeout(r,3000)});vid.onseeked=null}
     say('Checking the video format…');await findBars();if(vid.src!==u)return;
-    hasVideo=true;videoName=f.name;pos=0;$('nVideo').textContent=f.name;$('bg').value='video';$('piano').checked=false;range(21,108);say('');bgChange();size()};
+    hasVideo=true;videoName=f.name;videoFile=f;audioUi();pos=0;$('nVideo').textContent=f.name;$('bg').value='video';$('piano').checked=false;range(21,108);say('');bgChange();size();syncAudio()};
   vid.onloadedmetadata=()=>setTimeout(async()=>{if(vid.src!==u||vid.readyState>1)return;vid.muted=true;try{await vid.play()}catch{}vid.pause();vid.muted=false},1500);
   vid.src=u;vid.load();
 }
-async function open(f){if(!f||exporting)return;say('');try{if(/\.midi?$/i.test(f.name))setMidi(await f.arrayBuffer(),f.name);else if(f.type.startsWith('video/'))setVideo(f);else say('Choose a video or a .mid file.')}catch(e){say(e instanceof RangeError?'This MIDI file is damaged.':e.message)}}
-for(const t of['Video','Midi']){$('b'+t).onclick=()=>$('f'+t).click();$('f'+t).onchange=e=>{open(e.target.files[0]);e.target.value=''}}
+async function open(f){if(!f||exporting)return;say('');try{if(/\.midi?$/i.test(f.name))setMidi(await f.arrayBuffer(),f.name);else if(f.type.startsWith('audio/')||/\.(wav|mp3|m4a|flac|ogg|aac)$/i.test(f.name))await setAudio(f);else if(f.type.startsWith('video/'))setVideo(f);else say('Choose a video, an audio file or a .mid file.')}catch(e){say(e instanceof RangeError?'This MIDI file is damaged.':e.message)}}
+for(const t of['Video','Midi','Audio']){$('b'+t).onclick=()=>$('f'+t).click();$('f'+t).onchange=e=>{open(e.target.files[0]);e.target.value=''}}
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',async e=>{e.preventDefault();for(const f of[...e.dataTransfer.files])await open(f)});
 
 /* ---------- Visitor statistics: only on the published page, never in downloaded copies. No file names or content are sent. ---------- */
