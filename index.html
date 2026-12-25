@@ -38,7 +38,7 @@ input[type=number]{width:96px}
 #hevc{border:1px solid var(--acc);border-radius:6px;padding:8px 10px;margin:8px 0}#hevc p:first-child{margin-top:0;color:var(--ink)}
 #cmd{display:block;padding:8px;border-radius:6px;background:var(--bg);font:12px/1.5 Consolas,Menlo,monospace;overflow-wrap:anywhere;user-select:all}
 #msg{color:var(--acc);min-height:1.4em}
-h3{font-size:14px;margin:14px 0 4px}
+h3{font-size:14px;margin:18px 0 4px}h2+h3{margin-top:0}
 #wave{display:block;width:100%;height:72px;margin:8px 0;border:1px solid var(--line);border-radius:6px;cursor:ew-resize;touch-action:pan-y}
 #aPos{display:block;width:100%;margin:0}.pair,.nudge{display:flex;align-items:center;gap:8px;margin:8px 0}.pair span{font-variant-numeric:tabular-nums}
 .nudge{gap:4px;font-size:13px}.nudge button{flex:1;padding:6px 0;min-width:0;font-size:13px}
@@ -74,27 +74,18 @@ input[type=checkbox]{width:22px;height:22px}input[type=range]{height:28px}
 <p>Prefer an app? HandBrake is free: open the video and choose an H.264 preset.</p>
 <p>For future iPhone videos: Settings &gt; Camera &gt; Formats &gt; Most Compatible.</p></div>
 <button class="wide" id="bMidi">Open MIDI file</button><p id="nMidi">No MIDI file yet.<span class="mouse"> You can also drop files here.</span></p>
-<input type="file" id="fVideo" accept="video/*" hidden><input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi,audio/mid" hidden></section>
-<section><h2>Sound</h2>
-<label>Original sound<input type="checkbox" id="orig" checked></label>
-<p>The sound in your video, or the built-in piano when there is no video.</p>
+<input type="file" id="fVideo" accept="video/*" hidden><input type="file" id="fMidi" accept=".mid,.midi,audio/midi,audio/x-midi,audio/mid" hidden>
 <button class="wide" id="bAudio">Open separate audio file</button><p id="nAudio">Optional: replace the sound with a better recording of the same performance.</p>
 <input type="file" id="fAudio" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac" hidden>
-<div id="aOpts" hidden><button class="wide" id="aSync">Sync to the video's sound</button>
-<h3>Sync by hand</h3>
-<p>1. Move the video to a moment you can recognize, such as the first note.<br>2. Find the same moment in the audio: drag the waveform until the note starts at the line.<br>3. Line them up, then fine-tune while playing.</p>
-<canvas id="wave" aria-hidden="true"></canvas>
-<input type="range" id="aPos" min="0" step="0.005" value="0" aria-label="Position in the audio file">
-<div class="pair"><button id="aPlay">Listen</button><span id="aTime">0:00.00</span></div>
-<button class="wide" id="aMatch">Line up with the current video frame</button>
-<div class="nudge" role="group" aria-label="Move the audio"><span>Earlier</span><button data-n="-0.1">−0.1</button><button data-n="-0.01">−0.01</button><button data-n="0.01">+0.01</button><button data-n="0.1">+0.1</button><span>Later</span></div>
-<label>Audio starts at (s)<input type="number" id="aoff" step="0.01" value="0"></label>
-<p>Below zero means the audio recording started before the video.</p>
-<button class="wide" id="aDrop">Remove audio file</button></div></section>
+<button class="wide" id="aDrop" hidden>Remove audio file</button></section>
+<section><h2>Sound</h2>
+<label>Original sound<input type="checkbox" id="orig" checked></label>
+<p>The sound in your video, or the built-in piano when there is no video.</p></section>
 <section><h2>Video format</h2>
 <label>Trim black bars<input type="checkbox" id="trim" checked></label>
 <label>Export size<select id="res"><option value="1080">Full HD</option><option value="2160">Up to 4K</option></select></label><p id="fmt"></p></section>
-<section><h2>2. Line up with the keys</h2>
+<section><h2>2. Keys and look</h2>
+<h3>Line up with the keys</h3>
 <p>Drag the two round handles to the left and right ends of the keyboard, along the back edge of the keys, where the notes should land. Drag the key names below the keyboard to show more or fewer keys.</p>
 <label>Lowest key in view<select id="lo"></select></label><label>Highest key in view<select id="hi"></select></label>
 <label>Show lowest and highest note<input type="checkbox" id="ends"></label><p id="eInfo" hidden></p>
@@ -102,27 +93,42 @@ input[type=checkbox]{width:22px;height:22px}input[type=range]{height:28px}
 <p id="pInfo" hidden>Draws a keyboard for the notes to land on. Use it when no real keyboard is visible: without a video, or on a dark, green or transparent background. Turn it off when your real keys are in view, because it covers them. “Light up pressed keys” then makes the real keys glow. Opening a video turns it off for you.</p>
 <label>Light up pressed keys<input type="checkbox" id="light" checked></label>
 <label>Key length in video<input type="range" id="klen" min="1" max="9" step="0.1" value="5"></label>
-<label>Show alignment guides<input type="checkbox" id="guides" checked></label></section>
-<section><h2>3. Sync with the video</h2>
-<p>Pause the video exactly when you strike the first note, then press the first button. Do the same for the last note to correct the tempo.</p>
-<button class="wide" id="sFirst">First note is here</button><button class="wide" id="sLast">Last note is here</button>
-<label>MIDI starts at (s)<input type="number" id="off" step="0.01" value="0"></label>
-<label>Tempo (BPM)<input type="number" id="speed" step="0.1" min="5" max="999" value="120"></label></section>
-<section><h2>Trim start and end</h2>
-<p>Drag the two orange handles under the position slider, or move to a position and mark it. Only the part in between is played and exported. Your original file is not changed.</p>
-<button class="wide" id="tStart">Start here</button><button class="wide" id="tEnd">End here</button><button class="wide" id="tReset">Use full length</button><p id="tInfo"></p></section>
-<section><h2>4. Look</h2>
-<label>Background<select id="bg"><option value="video">Video</option><option value="dark">Dark</option><option value="green">Green screen</option><option value="clear">Transparent</option></select></label>
+<label>Show alignment guides<input type="checkbox" id="guides" checked></label>
+<h3>Notes</h3>
 <label>Note color<input type="color" id="c1" value="#f6a45c"></label>
 <label>Different color for low keys<input type="checkbox" id="two"></label>
 <div id="lowOpts" hidden><label>Low key color<input type="color" id="c2" value="#6fd0c4"></label>
 <label>Low keys are below<select id="split"></select></label></div>
-<label>Vertical octave lines<input type="checkbox" id="lines" checked></label>
 <label>Bend target color<input type="color" id="c3" value="#e0409a"></label>
 <label>Pitch bend range (semitones)<input type="number" id="bend" min="0" max="24" step="1" value="2"></label>
 <label>Seconds visible<input type="range" id="win" min="1" max="6" step="0.1" value="2.6"></label>
+<h3>Background</h3>
+<label>Background<select id="bg"><option value="video">Video</option><option value="dark">Dark</option><option value="green">Green screen</option><option value="clear">Transparent</option></select></label>
+<label>Vertical octave lines<input type="checkbox" id="lines" checked></label>
 <label>Darken video<input type="range" id="dim" min="0" max="0.9" step="0.05" value="0.35"></label></section>
-<section><h2>5. Export</h2><button class="wide main" id="exp">Export video</button>
+<section><h2>3. Sync with the video</h2>
+<h3>MIDI notes</h3>
+<p>Pause the video exactly when you strike the first note, then press the first button. Do the same for the last note to correct the tempo.</p>
+<button class="wide" id="sFirst">First note is here</button><button class="wide" id="sLast">Last note is here</button>
+<label>MIDI starts at (s)<input type="number" id="off" step="0.01" value="0"></label>
+<label>Tempo (BPM)<input type="number" id="speed" step="0.1" min="5" max="999" value="120"></label>
+<div id="aOpts" hidden>
+<h3>Audio file</h3>
+<button class="wide" id="aSync">Sync to the video's sound</button>
+<label>Sync audio by hand<input type="checkbox" id="aHand" aria-controls="aTools"></label>
+<div id="aTools" hidden>
+<p>1. Move the video to a moment you can recognize, such as the first note.<br>2. Find the same moment in the audio: drag the waveform until the note starts at the line.<br>3. Line them up, then fine-tune while playing.</p>
+<canvas id="wave" aria-hidden="true"></canvas>
+<input type="range" id="aPos" min="0" step="0.005" value="0" aria-label="Position in the audio file">
+<div class="pair"><button id="aPlay">Listen</button><span id="aTime">0:00.00</span></div>
+<button class="wide" id="aMatch">Line up with the current video frame</button>
+<div class="nudge" role="group" aria-label="Move the audio"><span>Earlier</span><button data-n="-0.1">−0.1</button><button data-n="-0.01">−0.01</button><button data-n="0.01">+0.01</button><button data-n="0.1">+0.1</button><span>Later</span></div>
+<label>Audio starts at (s)<input type="number" id="aoff" step="0.01" value="0"></label>
+<p>Below zero means the audio recording started before the video.</p></div></div></section>
+<section><h2>Trim start and end</h2>
+<p>Drag the two orange handles under the position slider, or move to a position and mark it. Only the part in between is played and exported. Your original file is not changed.</p>
+<button class="wide" id="tStart">Start here</button><button class="wide" id="tEnd">End here</button><button class="wide" id="tReset">Use full length</button><p id="tInfo"></p></section>
+<section><h2>4. Export</h2><button class="wide main" id="exp">Export video</button>
 <p>Exports in real time. Keep this tab visible until it finishes.</p></section>
 <p id="msg" role="status"></p></aside>
 <video id="vid" playsinline hidden></video>
@@ -468,7 +474,7 @@ function bestLag(a,b){ // seconds into a at which b starts, and how clearly that
   return{t:(p+f)*HOP/RATE,z:v/Math.sqrt(sum/(hi-lo)),lead:v/(next||1e-9)};
 }
 async function syncAudio(){
-  const f=videoFile,x=ext;if(!f||!x)return;const id=++syncId;const fail=t=>{if(videoFile===f&&ext===x&&id===syncId)$('nAudio').textContent=x.name+': '+t+' Sync by hand below. Tip: turn on “Original sound” to hear both at once.'};
+  const f=videoFile,x=ext;if(!f||!x)return;const id=++syncId;const fail=t=>{if(videoFile===f&&ext===x&&id===syncId){$('nAudio').textContent=x.name+': '+t+' Use “Sync audio by hand” in step 3. Tip: turn on “Original sound” to hear both at once.';$('aHand').checked=true;handUi()}};
   if(f.size>(matchMedia('(pointer:coarse)').matches?4e8:1.5e9))return fail('the video is too large to compare automatically.');
   $('nAudio').textContent=x.name+': comparing with the video…';$('aSync').disabled=true;
   try{
@@ -483,7 +489,8 @@ async function setAudio(f){
   try{buf=await new OfflineAudioContext(2,1,48000).decodeAudioData(await f.arrayBuffer())}catch{$('nAudio').textContent=ext?ext.name:'No audio file.';return say('Your browser cannot open this audio file. Try WAV or MP3.')}
   pause();hush();ext={buf,name:f.name,file:f,peaks:peaks(buf)};aCur=0;$('aPos').max=buf.duration;$('aoff').value=0;$('orig').checked=false;mixer();$('nAudio').textContent=f.name;audioUi();paint();wave();syncAudio();
 }
-function audioUi(){$('aOpts').hidden=!ext;$('aSync').hidden=$('aMatch').hidden=!videoFile}
+const handUi=()=>{$('aTools').hidden=!$('aHand').checked;if($('aTools').hidden)hush();else wave()};$('aHand').onchange=handUi;
+function audioUi(){$('aOpts').hidden=$('aDrop').hidden=!ext;$('aSync').hidden=$('aMatch').hidden=!videoFile}
 $('aSync').onclick=syncAudio;$('orig').onchange=mixer;
 /* By hand: the line in the middle of the waveform marks the chosen moment in the audio file */
 let aCur=0,aSrc=null,aT0=0;const SPAN=3; // seconds shown

@@ -26,11 +26,10 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 
 [Open the app](https://fluchey.github.io/MidiVideo/) in Chrome or Edge, or download `index.html` and open it to work offline.
 
-1. **Open your files.** Choose a `.mid` file and, if you like, a video of the performance. You can also drag and drop them.
-2. **Line up the keys.** Drag the two round handles to the ends of the keyboard in the video, then drag the key names below it to set the lowest and highest key in view.
+1. **Open your files.** Choose a `.mid` file and, if you like, a video of the performance and a separate audio recording. You can also drag and drop them.
+2. **Set the keys and look.** Drag the two round handles to the ends of the keyboard in the video, then drag the key names below it to set the lowest and highest key in view. Then choose the colors, background, pitch bend range and note speed.
 3. **Sync.** Pause the video when you strike the first note and press **First note is here**. Do the same for the last note to correct the tempo.
-4. **Adjust the look.** Set the colors, background, pitch bend range and note speed.
-5. **Export.** Exporting runs in real time, so keep the tab visible until it finishes.
+4. **Export.** Exporting runs in real time, so keep the tab visible until it finishes.
 
 ## Features
 
@@ -58,8 +57,8 @@ Turn a MIDI recording into a falling-notes video, on its own or laid over footag
 
 ## Good to know
 
-- With a video loaded, you hear the video's own sound instead of the built-in piano. To use a better recording, open it under **Sound**.
-- Automatic audio sync compares the two recordings, so the video needs sound from the same performance. If it finds no clear match, line them up by hand with the waveform.
+- With a video loaded, you hear the video's own sound instead of the built-in piano. To use a better recording, open it under **Files**. It syncs to the video by itself.
+- Automatic audio sync compares the two recordings, so the video needs sound from the same performance. If it finds no clear match, turn on **Sync audio by hand** in step 3 and line them up with the waveform.
 - If the MIDI file has no tempo, enter the BPM yourself in step 3.
 - MIDI channel 10 (drums) is ignored.
 - Exports are MP4 where the browser supports it, otherwise WebM. Transparent exports are always WebM.
